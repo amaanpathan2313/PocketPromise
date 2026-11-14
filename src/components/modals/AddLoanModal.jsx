@@ -14,7 +14,7 @@ export default function AddLoanModal() {
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [dueDate, setDueDate] = useState('');
-  const [channel, setChannel] = useState('ai_call');
+  const [channels, setChannels] = useState(['ai_call', 'email_sent', 'sms']);
   const [notes, setNotes] = useState('');
 
   // Image upload & compression state
@@ -72,6 +72,28 @@ export default function AddLoanModal() {
     setImages((prev) => prev.filter((img) => img.id !== id));
   };
 
+  const toggleChannel = (id) => {
+    setChannels((prev) => {
+      if (prev.includes(id)) {
+        if (prev.length === 1) {
+          toast.error('Please keep at least one reminder channel selected.');
+          return prev;
+        }
+        return prev.filter((c) => c !== id);
+      } else {
+        return [...prev, id];
+      }
+    });
+  };
+
+  const toggleSelectAll = () => {
+    if (channels.length === 3) {
+      setChannels(['ai_call']);
+    } else {
+      setChannels(['ai_call', 'email_sent', 'sms']);
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!debtor.trim() || !amount || !dueDate) {
@@ -93,13 +115,13 @@ export default function AddLoanModal() {
         uploadedUrls = await uploadLoanImages(images, tempLoanId);
       }
 
-      addLoan({
+      await addLoan({
         debtor: debtor.trim(),
         amount: parseFloat(amount),
         phone: phone.trim(),
         email: email.trim(),
         dueDate,
-        channel,
+        channels,
         notes: notes.trim(),
         imageUrls: uploadedUrls,
       });
@@ -118,6 +140,7 @@ export default function AddLoanModal() {
       setDueDate('');
       setNotes('');
       setImages([]);
+      setChannels(['ai_call', 'email_sent', 'sms']);
     } catch (err) {
       console.error(err);
       toast.error('Failed to save loan. Please try again.', { id: submitToast });
@@ -480,36 +503,80 @@ export default function AddLoanModal() {
             )}
           </div>
 
-          {/* Preferred Reminder Channel */}
+          {/* Preferred Reminder Channels (Multi-Select) */}
           <div>
-            <label style={{ display: 'block', fontSize: '0.78rem', color: '#94a3b8', marginBottom: '6px' }}>
-              Primary Automated Follow-Up Channel
-            </label>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
+              <label style={{ fontSize: '0.78rem', color: '#94a3b8' }}>
+                Follow-Up Channels ({channels.length} of 3 selected)
+              </label>
+              <button
+                type="button"
+                onClick={toggleSelectAll}
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  color: '#00D2FF',
+                  fontSize: '0.72rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  padding: '0 4px',
+                }}
+              >
+                {channels.length === 3 ? 'Clear to 1' : 'Select All (All 3)'}
+              </button>
+            </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
               {[
                 { id: 'ai_call', label: '🎙️ AI Voice Call' },
                 { id: 'email_sent', label: '✉️ Email Notice' },
                 { id: 'sms', label: '💬 SMS Text' },
-              ].map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setChannel(opt.id)}
-                  style={{
-                    backgroundColor: channel === opt.id ? 'rgba(0, 210, 255, 0.15)' : '#141b2d',
-                    border: channel === opt.id ? '1px solid #00D2FF' : '1px solid rgba(255, 255, 255, 0.08)',
-                    color: channel === opt.id ? '#00D2FF' : '#94a3b8',
-                    padding: '9px 6px',
-                    borderRadius: '8px',
-                    fontSize: '0.78rem',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    textAlign: 'center',
-                  }}
-                >
-                  {opt.label}
-                </button>
-              ))}
+              ].map((opt) => {
+                const isSelected = channels.includes(opt.id);
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => toggleChannel(opt.id)}
+                    style={{
+                      backgroundColor: isSelected ? 'rgba(0, 210, 255, 0.16)' : '#141b2d',
+                      border: isSelected ? '1.5px solid #00D2FF' : '1px solid rgba(255, 255, 255, 0.08)',
+                      color: isSelected ? '#ffffff' : '#94a3b8',
+                      padding: '10px 6px',
+                      borderRadius: '10px',
+                      fontSize: '0.78rem',
+                      fontWeight: isSelected ? 700 : 500,
+                      cursor: 'pointer',
+                      textAlign: 'center',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '6px',
+                      transition: 'all 0.18s ease',
+                      boxShadow: isSelected ? '0 0 12px rgba(0, 210, 255, 0.25)' : 'none',
+                    }}
+                  >
+                    <span>{opt.label}</span>
+                    {isSelected && (
+                      <span
+                        style={{
+                          width: '16px',
+                          height: '16px',
+                          borderRadius: '50%',
+                          backgroundColor: '#00D2FF',
+                          color: '#0e1424',
+                          fontSize: '0.65rem',
+                          fontWeight: 800,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        ✓
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
             </div>
           </div>
 

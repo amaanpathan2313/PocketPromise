@@ -34,9 +34,18 @@ export function isFirebaseConfigured() {
   );
 }
 
+function withTimeout(promise, ms = 7000) {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) =>
+      setTimeout(() => reject(new Error('Firebase Storage operation timed out (check rules)')), ms)
+    ),
+  ]);
+}
+
 /**
  * Upload compressed images to Firebase Cloud Storage,
- * with fallback to compressed Data URLs for offline/demo mode.
+ * with fallback to compressed Data URLs for offline/demo mode or if permissions are pending.
  *
  * @param {Array<{ file: File, blob: Blob, dataUrl: string, name: string }>} compressedImages
  * @param {string} loanId
@@ -65,15 +74,19 @@ export async function uploadLoanImages(compressedImages, loanId = 'general') {
           },
         };
 
-        await uploadBytes(imageRef, item.blob, metadata);
-        const downloadUrl = await getDownloadURL(imageRef);
+        // Enforce 7s timeout so unallowed storage rules don't hang indefinitely
+        await withTimeout(uploadBytes(imageRef, item.blob, metadata), 7000);
+        const downloadUrl = await withTimeout(getDownloadURL(imageRef), 7000);
         return downloadUrl;
       });
 
       return await Promise.all(uploadPromises);
     } catch (error) {
-      console.warn('Firebase storage upload encountered an issue, falling back to local storage:', error);
-      // Fallback to compressed Data URLs on network or auth error
+      console.warn(
+        'Firebase Storage upload blocked or timed out (please check Storage Rules in Firebase Console). Falling back to local storage:',
+        error
+      );
+      // Fallback to compressed Data URLs so user flow never breaks
       return compressedImages.map((img) => img.dataUrl);
     }
   }
@@ -81,4 +94,3 @@ export async function uploadLoanImages(compressedImages, loanId = 'general') {
   // Demo / local mode: return compressed base64 data URLs
   return compressedImages.map((img) => img.dataUrl);
 }
-

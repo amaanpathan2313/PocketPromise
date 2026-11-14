@@ -1,6 +1,4 @@
-import { useState } from 'react';
 import { 
-  FiMoreHorizontal, 
   FiPhoneCall, 
   FiMail, 
   FiCheckCircle, 
@@ -12,8 +10,7 @@ import toast from 'react-hot-toast';
 import { usePocketPromise } from '../../context/PocketPromiseContext';
 
 export default function DebtsTable() {
-  const { loans, startAICall, markAsRepaid, deleteLoan, setIsAddModalOpen, openLightbox } = usePocketPromise();
-  const [openMenuId, setOpenMenuId] = useState(null);
+  const { loans, startAICall, startEmail, markAsRepaid, deleteLoan, setIsAddModalOpen, openLightbox } = usePocketPromise();
 
   const formatINR = (val) => {
     return `₹${Number(val).toLocaleString('en-IN', {
@@ -59,7 +56,25 @@ export default function DebtsTable() {
         </span>
       );
     }
-    // Default: AI Call Scheduled
+    if (status === 'SMS Queued' || statusType === 'sms') {
+      return (
+        <span
+          style={{
+            backgroundColor: 'rgba(0, 210, 255, 0.12)',
+            color: '#00D2FF',
+            border: '1px solid rgba(0, 210, 255, 0.3)',
+            borderRadius: '9999px',
+            padding: '4px 12px',
+            fontSize: '0.76rem',
+            fontWeight: 600,
+            display: 'inline-block',
+          }}
+        >
+          SMS Queued
+        </span>
+      );
+    }
+    // Default or Multi-channel (AI Call, AI Call + SMS + Email, etc.)
     return (
       <span
         style={{
@@ -84,19 +99,16 @@ export default function DebtsTable() {
             boxShadow: '0 0 6px #f59e0b',
           }}
         />
-        AI Call Scheduled
+        {status || 'AI Call Scheduled'}
       </span>
     );
   };
 
   const handleActionClick = (loan, action) => {
-    setOpenMenuId(null);
     if (action === 'call') {
       startAICall(loan);
     } else if (action === 'email') {
-      toast.success(`Automated reminder email sent to ${loan.debtor}!`, {
-        icon: '✉️',
-      });
+      startEmail(loan);
     } else if (action === 'repaid') {
       markAsRepaid(loan.id);
       toast.success(`Marked debt for ${loan.debtor} as Repaid!`, {
@@ -295,165 +307,165 @@ export default function DebtsTable() {
                     {getStatusBadge(loan.status, loan.statusType)}
                   </td>
 
-                  {/* Action */}
-                  <td style={{ padding: '12px 14px', textAlign: 'right', position: 'relative' }}>
-                    <button
-                      onClick={() => setOpenMenuId(openMenuId === loan.id ? null : loan.id)}
-                      style={{
-                        background: 'transparent',
-                        border: 'none',
-                        color: '#64748b',
-                        cursor: 'pointer',
-                        padding: '6px 8px',
-                        borderRadius: '6px',
-                        transition: 'color 0.15s ease',
-                      }}
-                      onMouseEnter={(e) => (e.currentTarget.style.color = '#ffffff')}
-                      onMouseLeave={(e) => (e.currentTarget.style.color = '#64748b')}
-                    >
-                      <FiMoreHorizontal size={18} />
-                    </button>
+                  {/* Action — All buttons visible in 1 view (no scrollable dropdown) */}
+                  <td style={{ padding: '10px 14px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                    <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'flex-end', gap: '6px' }}>
+                      {/* View Receipts (if attached) */}
+                      {loan.imageUrls && loan.imageUrls.length > 0 && (
+                        <button
+                          onClick={() => openLightbox(loan.imageUrls, `${loan.debtor}'s Proof Documents`)}
+                          title={`View ${loan.imageUrls.length} Proof Image(s)`}
+                          style={{
+                            backgroundColor: 'rgba(56, 189, 248, 0.1)',
+                            border: '1px solid rgba(56, 189, 248, 0.25)',
+                            color: '#38bdf8',
+                            padding: '6px 10px',
+                            borderRadius: '8px',
+                            cursor: 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '4px',
+                            fontSize: '0.78rem',
+                            fontWeight: 600,
+                            transition: 'all 0.15s ease',
+                          }}
+                          onMouseEnter={(e) => {
+                            e.currentTarget.style.backgroundColor = 'rgba(56, 189, 248, 0.22)';
+                            e.currentTarget.style.transform = 'translateY(-1px)';
+                          }}
+                          onMouseLeave={(e) => {
+                            e.currentTarget.style.backgroundColor = 'rgba(56, 189, 248, 0.1)';
+                            e.currentTarget.style.transform = 'translateY(0)';
+                          }}
+                        >
+                          <FiImage size={13} />
+                          <span>Proof ({loan.imageUrls.length})</span>
+                        </button>
+                      )}
 
-                    {/* Popover Action Menu */}
-                    {openMenuId === loan.id && (
-                      <div
+                      {/* Trigger AI Voice Call */}
+                      <button
+                        onClick={() => handleActionClick(loan, 'call')}
+                        title="Trigger AI Voice Call"
                         style={{
-                          position: 'absolute',
-                          right: '14px',
-                          top: '40px',
-                          backgroundColor: '#0c101d',
-                          border: '1px solid rgba(255, 255, 255, 0.12)',
-                          borderRadius: '10px',
-                          padding: '6px',
-                          boxShadow: '0 12px 30px rgba(0, 0, 0, 0.7)',
-                          zIndex: 50,
-                          minWidth: '180px',
-                          textAlign: 'left',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: '2px',
+                          backgroundColor: 'rgba(0, 210, 255, 0.1)',
+                          border: '1px solid rgba(0, 210, 255, 0.25)',
+                          color: '#00D2FF',
+                          padding: '6px 10px',
+                          borderRadius: '8px',
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                          fontSize: '0.78rem',
+                          fontWeight: 600,
+                          transition: 'all 0.15s ease',
+                        }}
+                        onMouseEnter={(e) => {
+                          e.currentTarget.style.backgroundColor = 'rgba(0, 210, 255, 0.22)';
+                          e.currentTarget.style.transform = 'translateY(-1px)';
+                        }}
+                        onMouseLeave={(e) => {
+                          e.currentTarget.style.backgroundColor = 'rgba(0, 210, 255, 0.1)';
+                          e.currentTarget.style.transform = 'translateY(0)';
                         }}
                       >
-                        {loan.imageUrls && loan.imageUrls.length > 0 && (
-                          <button
-                            onClick={() => {
-                              setOpenMenuId(null);
-                              openLightbox(loan.imageUrls, `${loan.debtor}'s Proof Documents`);
-                            }}
-                            style={{
-                              background: 'transparent',
-                              border: 'none',
-                              color: '#38bdf8',
-                              padding: '8px 10px',
-                              borderRadius: '6px',
-                              cursor: 'pointer',
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '8px',
-                              fontSize: '0.8rem',
-                              fontWeight: 500,
-                              width: '100%',
-                            }}
-                            onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'rgba(56, 189, 248, 0.1)')}
-                            onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
-                          >
-                            <FiImage size={14} /> View Receipts ({loan.imageUrls.length})
-                          </button>
-                        )}
+                        <FiPhoneCall size={13} />
+                        <span>AI Call</span>
+                      </button>
 
+                      {/* Send Email Notice */}
+                      <button
+                        onClick={() => handleActionClick(loan, 'email')}
+                        title="Send Email Reminder"
+                        style={{
+                          backgroundColor: 'rgba(249, 115, 22, 0.1)',
+                          border: '1px solid rgba(249, 115, 22, 0.25)',
+                          color: '#f97316',
+                          padding: '6px 10px',
+                          borderRadius: '8px',
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                          fontSize: '0.78rem',
+                          fontWeight: 600,
+                          transition: 'all 0.15s ease',
+                        }}
+                        onMouseEnter={(e) => {
+                          e.currentTarget.style.backgroundColor = 'rgba(249, 115, 22, 0.22)';
+                          e.currentTarget.style.transform = 'translateY(-1px)';
+                        }}
+                        onMouseLeave={(e) => {
+                          e.currentTarget.style.backgroundColor = 'rgba(249, 115, 22, 0.1)';
+                          e.currentTarget.style.transform = 'translateY(0)';
+                        }}
+                      >
+                        <FiMail size={13} />
+                        <span>Email</span>
+                      </button>
+
+                      {/* Mark as Repaid (if active) */}
+                      {loan.status !== 'Repaid' && loan.statusType !== 'repaid' && (
                         <button
-                          onClick={() => handleActionClick(loan, 'call')}
+                          onClick={() => handleActionClick(loan, 'repaid')}
+                          title="Mark Debt as Repaid"
                           style={{
-                            background: 'transparent',
-                            border: 'none',
-                            color: '#00D2FF',
-                            padding: '8px 10px',
-                            borderRadius: '6px',
+                            backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                            border: '1px solid rgba(16, 185, 129, 0.25)',
+                            color: '#10b981',
+                            padding: '6px 10px',
+                            borderRadius: '8px',
                             cursor: 'pointer',
-                            display: 'flex',
+                            display: 'inline-flex',
                             alignItems: 'center',
-                            gap: '8px',
-                            fontSize: '0.8rem',
+                            gap: '4px',
+                            fontSize: '0.78rem',
                             fontWeight: 600,
-                            width: '100%',
+                            transition: 'all 0.15s ease',
                           }}
-                          onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'rgba(0, 210, 255, 0.1)')}
-                          onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
-                        >
-                          <FiPhoneCall size={14} /> Trigger AI Voice Call
-                        </button>
-
-                        <button
-                          onClick={() => handleActionClick(loan, 'email')}
-                          style={{
-                            background: 'transparent',
-                            border: 'none',
-                            color: '#f1f5f9',
-                            padding: '8px 10px',
-                            borderRadius: '6px',
-                            cursor: 'pointer',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '8px',
-                            fontSize: '0.8rem',
-                            fontWeight: 500,
-                            width: '100%',
+                          onMouseEnter={(e) => {
+                            e.currentTarget.style.backgroundColor = 'rgba(16, 185, 129, 0.22)';
+                            e.currentTarget.style.transform = 'translateY(-1px)';
                           }}
-                          onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.05)')}
-                          onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
-                        >
-                          <FiMail size={14} /> Send Email Reminder
-                        </button>
-
-                        {loan.status !== 'Repaid' && (
-                          <button
-                            onClick={() => handleActionClick(loan, 'repaid')}
-                            style={{
-                              background: 'transparent',
-                              border: 'none',
-                              color: '#10b981',
-                              padding: '8px 10px',
-                              borderRadius: '6px',
-                              cursor: 'pointer',
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '8px',
-                              fontSize: '0.8rem',
-                              fontWeight: 500,
-                              width: '100%',
-                            }}
-                            onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'rgba(16, 185, 129, 0.1)')}
-                            onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
-                          >
-                            <FiCheckCircle size={14} /> Mark as Repaid
-                          </button>
-                        )}
-
-                        <div style={{ height: '1px', backgroundColor: 'rgba(255, 255, 255, 0.06)', margin: '4px 0' }} />
-
-                        <button
-                          onClick={() => handleActionClick(loan, 'delete')}
-                          style={{
-                            background: 'transparent',
-                            border: 'none',
-                            color: '#f43f5e',
-                            padding: '8px 10px',
-                            borderRadius: '6px',
-                            cursor: 'pointer',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '8px',
-                            fontSize: '0.8rem',
-                            fontWeight: 500,
-                            width: '100%',
+                          onMouseLeave={(e) => {
+                            e.currentTarget.style.backgroundColor = 'rgba(16, 185, 129, 0.1)';
+                            e.currentTarget.style.transform = 'translateY(0)';
                           }}
-                          onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'rgba(244, 63, 94, 0.1)')}
-                          onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
                         >
-                          <FiTrash2 size={14} /> Delete Record
+                          <FiCheckCircle size={13} />
+                          <span>Repaid</span>
                         </button>
-                      </div>
-                    )}
+                      )}
+
+                      {/* Delete Record */}
+                      <button
+                        onClick={() => handleActionClick(loan, 'delete')}
+                        title="Delete Loan"
+                        style={{
+                          backgroundColor: 'rgba(244, 63, 94, 0.08)',
+                          border: '1px solid rgba(244, 63, 94, 0.2)',
+                          color: '#f43f5e',
+                          padding: '6px 8px',
+                          borderRadius: '8px',
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          transition: 'all 0.15s ease',
+                        }}
+                        onMouseEnter={(e) => {
+                          e.currentTarget.style.backgroundColor = 'rgba(244, 63, 94, 0.2)';
+                          e.currentTarget.style.transform = 'translateY(-1px)';
+                        }}
+                        onMouseLeave={(e) => {
+                          e.currentTarget.style.backgroundColor = 'rgba(244, 63, 94, 0.08)';
+                          e.currentTarget.style.transform = 'translateY(0)';
+                        }}
+                      >
+                        <FiTrash2 size={13} />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))

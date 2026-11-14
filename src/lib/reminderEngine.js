@@ -1,65 +1,77 @@
 import emailjs from '@emailjs/browser';
-import { getTemplate, getNextLanguageIndex } from './messages';
-import { db, doc, updateDoc, Timestamp } from './firebase';
+import { getTemplate } from './messages';
+
+export function isEmailConfigured() {
+  const serviceId = import.meta.env.VITE_EMAILJS_SERVICE_ID;
+  const templateId = import.meta.env.VITE_EMAILJS_TEMPLATE_ID;
+  const publicKey = import.meta.env.VITE_EMAILJS_PUBLIC_KEY;
+
+  return Boolean(
+    serviceId &&
+    serviceId !== 'PLACEHOLDER' &&
+    templateId &&
+    templateId !== 'PLACEHOLDER' &&
+    publicKey &&
+    publicKey !== 'PLACEHOLDER'
+  );
+}
 
 /**
- * Send a reminder email using EmailJS.
- * In production, this would be handled by Firebase Cloud Functions + Twilio/Resend.
- * This client-side version is for demo/testing purposes.
+ * Send a reminder email using EmailJS or mailto fallback
  */
-export async function sendReminderEmail(loan, lenderName) {
-  const template = getTemplate(loan.reminderLanguageIndex || 0);
+export async function sendReminderEmail(loan, lenderName = 'Lender', customText = null, customSubject = null) {
+  const recipientEmail = loan.email || loan.borrowerEmail;
+  const recipientName = loan.debtor || loan.borrowerName || 'Borrower';
+  const amount = Number(loan.amount || 0).toLocaleString('en-IN');
+
+  if (!recipientEmail) {
+    throw new Error('Borrower does not have an email address specified.');
+  }
+
+  const defaultTemplate = getTemplate(0); // Default to Hindi / Hinglish
+  const subject = customSubject || defaultTemplate.subject(recipientName, amount, lenderName);
+  const message = customText || defaultTemplate.body(recipientName, amount, lenderName);
 
   const templateParams = {
-    to_email: loan.borrowerEmail,
-    to_name: loan.borrowerName,
+    to_email: recipientEmail,
+    email: recipientEmail,
+    user_email: recipientEmail,
+    recipient_email: recipientEmail,
+    to: recipientEmail,
+    recipient: recipientEmail,
+    send_to: recipientEmail,
+    to_name: recipientName,
+    borrower_name: recipientName,
     from_name: lenderName,
-    subject: template.subject(loan.borrowerName, loan.amount, lenderName),
-    message: template.body(loan.borrowerName, loan.amount, lenderName),
+    lender_name: lenderName,
+    reply_to: lenderName,
+    subject: subject,
+    message: message,
+    amount: `₹${amount}`,
+    due_date: loan.dueDateDisplay || loan.dueDate || 'Immediate',
   };
 
-  try {
-    await emailjs.send(
-      import.meta.env.VITE_EMAILJS_SERVICE_ID,
-      import.meta.env.VITE_EMAILJS_TEMPLATE_ID,
-      templateParams,
-      import.meta.env.VITE_EMAILJS_PUBLIC_KEY
-    );
+  const configured = isEmailConfigured();
 
-    // Update loan's reminder state in Firestore
-    const loanRef = doc(db, 'loans', loan.id);
-    await updateDoc(loanRef, {
-      reminderLanguageIndex: getNextLanguageIndex(loan.reminderLanguageIndex || 0),
-      lastReminderSentAt: Timestamp.now(),
-      reminderCount: (loan.reminderCount || 0) + 1,
-    });
+  if (configured) {
+    try {
+      const response = await emailjs.send(
+        import.meta.env.VITE_EMAILJS_SERVICE_ID,
+        import.meta.env.VITE_EMAILJS_TEMPLATE_ID,
+        templateParams,
+        import.meta.env.VITE_EMAILJS_PUBLIC_KEY
+      );
+      return { success: true, method: 'emailjs', response };
+    } catch (error) {
+      console.warn('EmailJS sending failed:', error);
+      throw error;
+    }
+  } else {
+    // If template ID is not yet filled in .env, generate mailto link as fallback
+    const mailtoUrl = `mailto:${encodeURIComponent(recipientEmail)}?subject=${encodeURIComponent(
+      subject
+    )}&body=${encodeURIComponent(message)}`;
 
-    return { success: true, lang: template.label };
-  } catch (error) {
-    console.error('Failed to send reminder:', error);
-    return { success: false, error };
+    return { success: true, method: 'mailto', mailtoUrl };
   }
-}
-
-/**
- * Check if a loan is overdue.
- */
-export function isOverdue(loan) {
-  if (loan.status === 'paid') return false;
-  const promiseDate = loan.promiseDate?.toDate ? loan.promiseDate.toDate() : new Date(loan.promiseDate);
-  return new Date() > promiseDate;
-}
-
-/**
- * Check if 3 hours have passed since the last reminder.
- */
-export function shouldSendReminder(loan) {
-  if (!isOverdue(loan)) return false;
-  if (!loan.lastReminderSentAt) return true;
-
-  const lastSent = loan.lastReminderSentAt?.toDate
-    ? loan.lastReminderSentAt.toDate()
-    : new Date(loan.lastReminderSentAt);
-  const threeHoursMs = 3 * 60 * 60 * 1000;
-  return Date.now() - lastSent.getTime() >= threeHoursMs;
 }

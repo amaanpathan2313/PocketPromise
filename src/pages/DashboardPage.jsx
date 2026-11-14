@@ -6,6 +6,7 @@ import ReliabilityBarChart from '../components/dashboard/ReliabilityBarChart';
 import DebtsTable from '../components/dashboard/DebtsTable';
 import AddLoanModal from '../components/modals/AddLoanModal';
 import AICallSimulatorModal from '../components/modals/AICallSimulatorModal';
+import SendEmailModal from '../components/modals/SendEmailModal';
 import ImageLightboxModal from '../components/modals/ImageLightboxModal';
 import { usePocketPromise } from '../context/PocketPromiseContext';
 
@@ -156,6 +157,7 @@ export default function DashboardPage() {
       {/* Modals */}
       <AddLoanModal />
       <AICallSimulatorModal />
+      <SendEmailModal />
       <ImageLightboxModal
         isOpen={lightboxData.isOpen}
         images={lightboxData.images}

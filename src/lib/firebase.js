@@ -1,40 +1,42 @@
-import { initializeApp } from 'firebase/app';
+import { initializeApp, getApps, getApp } from 'firebase/app';
 import {
-  getFirestore,
-  collection,
-  addDoc,
-  updateDoc,
-  doc,
-  query,
-  where,
-  orderBy,
-  onSnapshot,
+  getDatabase,
+  ref,
+  set,
+  push,
+  update,
+  remove,
+  onValue,
+  get,
+  child,
   serverTimestamp,
-  Timestamp,
-} from 'firebase/firestore';
+} from 'firebase/database';
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
   authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
   projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
+  databaseURL:
+    import.meta.env.VITE_FIREBASE_DATABASE_URL ||
+    'https://pocket-promise-d2b1d-default-rtdb.firebaseio.com',
   storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
   messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
   appId: import.meta.env.VITE_FIREBASE_APP_ID,
 };
 
-const app = initializeApp(firebaseConfig);
-const db = getFirestore(app);
+const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
+const rtdb = getDatabase(app);
 
 export {
-  db,
-  collection,
-  addDoc,
-  updateDoc,
-  doc,
-  query,
-  where,
-  orderBy,
-  onSnapshot,
+  app,
+  rtdb,
+  ref,
+  set,
+  push,
+  update,
+  remove,
+  onValue,
+  get,
+  child,
   serverTimestamp,
-  Timestamp,
 };
