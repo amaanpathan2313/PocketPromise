@@ -1,12 +1,13 @@
 import { motion } from 'framer-motion';
-import { useUser, useClerk } from '@clerk/clerk-react';
+import { useUser } from '@clerk/clerk-react';
 import { useLoans } from '../hooks/useLoans';
 import { useStats } from '../hooks/useStats';
+import { useSignOutHandler } from '../hooks/useSignOutHandler';
 import { FiLogOut, FiUser, FiMail, FiActivity, FiGlobe } from 'react-icons/fi';
 
 export default function SettingsPage() {
   const { user } = useUser();
-  const { signOut } = useClerk();
+  const { handleSignOut, isSigningOut } = useSignOutHandler();
   const { activeLoans, paidLoans } = useLoans();
   const stats = useStats(activeLoans, paidLoans);
 
@@ -153,17 +154,19 @@ export default function SettingsPage() {
 
       {/* Sign Out */}
       <motion.button
+        type="button"
         className="btn btn-danger"
-        onClick={() => signOut()}
+        onClick={handleSignOut}
+        disabled={isSigningOut}
         whileHover={{ scale: 1.02 }}
         whileTap={{ scale: 0.98 }}
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ delay: 0.6 }}
-        style={{ width: '100%' }}
+        style={{ width: '100%', opacity: isSigningOut ? 0.6 : 1 }}
       >
         <FiLogOut size={18} />
-        Sign Out
+        {isSigningOut ? 'Signing Out...' : 'Sign Out'}
       </motion.button>
     </div>
   );

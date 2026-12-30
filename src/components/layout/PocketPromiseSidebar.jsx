@@ -1,4 +1,4 @@
-import { useUser, useClerk } from '@clerk/clerk-react';
+import { useUser } from '@clerk/clerk-react';
 import { 
   FiGrid, 
   FiUsers, 
@@ -10,6 +10,7 @@ import {
   FiLogOut 
 } from 'react-icons/fi';
 import { usePocketPromise } from '../../context/PocketPromiseContext';
+import { useSignOutHandler } from '../../hooks/useSignOutHandler';
 
 const NAV_ITEMS = [
   { id: 'dashboard', label: 'Dashboard', icon: FiGrid },
@@ -23,7 +24,7 @@ const NAV_ITEMS = [
 
 export default function PocketPromiseSidebar({ mobileOpen, onCloseMobile }) {
   const { user } = useUser();
-  const { signOut } = useClerk();
+  const { handleSignOut, isSigningOut } = useSignOutHandler();
   const { activeTab, setActiveTab } = usePocketPromise();
 
   const handleNavClick = (id) => {
@@ -275,15 +276,17 @@ export default function PocketPromiseSidebar({ mobileOpen, onCloseMobile }) {
           </div>
 
           <button
-            onClick={() => {
-              if (signOut) signOut();
-            }}
-            title="Log Out"
+            type="button"
+            onClick={handleSignOut}
+            disabled={isSigningOut}
+            title={isSigningOut ? 'Signing out...' : 'Log Out'}
+            aria-label="Log Out"
             style={{
               background: 'transparent',
               border: 'none',
               color: '#64748b',
-              cursor: 'pointer',
+              cursor: isSigningOut ? 'wait' : 'pointer',
+              opacity: isSigningOut ? 0.5 : 1,
               padding: '6px',
               borderRadius: '6px',
               display: 'flex',

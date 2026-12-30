@@ -15,7 +15,14 @@ if (!CLERK_KEY) {
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <ClerkProvider publishableKey={CLERK_KEY || 'pk_test_placeholder'}>
+    <ClerkProvider
+      publishableKey={CLERK_KEY || 'pk_test_placeholder'}
+      signInUrl="/sign-in"
+      signUpUrl="/sign-up"
+      signInFallbackRedirectUrl="/dashboard"
+      signUpFallbackRedirectUrl="/dashboard"
+      afterSignOutUrl="/sign-in"
+    >
       <BrowserRouter>
         <App />
       </BrowserRouter>
