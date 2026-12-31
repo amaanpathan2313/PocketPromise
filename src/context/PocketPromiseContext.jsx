@@ -12,13 +12,13 @@ import {
 } from '../lib/firebase';
 
 const PocketPromiseContext = createContext(null);
+const AI_PREFS_KEY = 'pocket_promise_ai_prefs';
 
 export function PocketPromiseProvider({ children }) {
   const { user } = useUser();
   const userId = user?.id || 'public_lender';
   const hasWarnedRuleRef = useRef(false);
 
-  // Initialize from localStorage for instantaneous zero-latency render
   const [loans, setLoans] = useState(() => {
     try {
       const saved = localStorage.getItem('pocket_promise_loans');
@@ -36,12 +36,40 @@ export function PocketPromiseProvider({ children }) {
     }
   });
 
+  const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all'); // all | active | overdue | repaid
   const [activeTab, setActiveTab] = useState('dashboard');
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [callingLoan, setCallingLoan] = useState(null);
   const [emailingLoan, setEmailingLoan] = useState(null);
   const [lightboxData, setLightboxData] = useState({ isOpen: false, images: [], title: '' });
+
+  const [aiPrefs, setAiPrefs] = useState(() => {
+    try {
+      const saved = localStorage.getItem(AI_PREFS_KEY);
+      if (saved) return JSON.parse(saved);
+    } catch {
+      // Ignore storage errors
+    }
+    return {
+      voiceDialect: 'English (Indian Accent - Polite & Professional)',
+      callFrequency: 'Every 24 Hours after Due Date',
+      defaultLanguage: 'Hindi / Hinglish',
+    };
+  });
+
+  const updateAiPrefs = (patch) => {
+    setAiPrefs((prev) => {
+      const next = { ...prev, ...patch };
+      try {
+        localStorage.setItem(AI_PREFS_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  };
 
   const startEmail = (loan) => setEmailingLoan(loan);
   const closeEmail = () => setEmailingLoan(null);
@@ -54,7 +82,6 @@ export function PocketPromiseProvider({ children }) {
     setLightboxData({ isOpen: false, images: [], title: '' });
   };
 
-  // Sync state to localStorage as fast offline cache
   useEffect(() => {
     try {
       localStorage.setItem('pocket_promise_loans', JSON.stringify(loans));
@@ -63,7 +90,6 @@ export function PocketPromiseProvider({ children }) {
     }
   }, [loans]);
 
-  // Real-time Firebase Realtime Database Listener
   useEffect(() => {
     const loansRef = ref(rtdb, 'loans');
 
@@ -80,16 +106,19 @@ export function PocketPromiseProvider({ children }) {
               (data.dueDate ? new Date(data.dueDate).toLocaleDateString('en-GB') : ''),
           }));
 
-          // Sort by creation date descending
           rtdbLoans.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
           setLoans(rtdbLoans);
+        } else {
+          setLoans([]);
         }
+        setIsLoading(false);
       },
       (error) => {
+        setIsLoading(false);
         if (error.message && error.message.toLowerCase().includes('permission') && !hasWarnedRuleRef.current) {
           hasWarnedRuleRef.current = true;
           console.warn(
-            '⚠️ Firebase Realtime Database Permission Denied. Please set rules to allow read/write in Firebase Console: https://console.firebase.google.com/project/pocket-promise-d2b1d/database/pocket-promise-d2b1d-default-rtdb/rules'
+            '⚠️ Firebase Realtime Database Permission Denied. Please check Realtime Database rules.'
           );
         } else {
           console.error('Firebase Realtime Database onValue error:', error);
@@ -100,7 +129,6 @@ export function PocketPromiseProvider({ children }) {
     return () => unsubscribe();
   }, []);
 
-  // Dynamic Financial calculations
   const totalLent = loans.reduce((acc, curr) => acc + Number(curr.amount || 0), 0);
   const totalRecovered = loans
     .filter((l) => l.statusType === 'repaid' || l.status === 'Repaid')
@@ -108,9 +136,6 @@ export function PocketPromiseProvider({ children }) {
   const outstandingDebt = Math.max(0, totalLent - totalRecovered);
   const activeRemindersCount = loans.filter((l) => l.statusType !== 'repaid' && l.status !== 'Repaid').length;
 
-  /**
-   * Add a new loan: saves to Firebase Realtime Database + updates local cache
-   */
   const addLoan = async (newLoan) => {
     const formattedDate = newLoan.dueDate
       ? new Date(newLoan.dueDate).toLocaleDateString('en-GB')
@@ -138,7 +163,6 @@ export function PocketPromiseProvider({ children }) {
       statusText = 'SMS Queued';
     }
 
-    // Generate push reference in Firebase Realtime Database
     const loansRef = ref(rtdb, 'loans');
     const newLoanRef = push(loansRef);
     const loanId = newLoanRef.key || `loan-${Date.now()}`;
@@ -151,7 +175,7 @@ export function PocketPromiseProvider({ children }) {
       borrowerName: newLoan.debtor,
       avatar:
         newLoan.avatar ||
-        `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(newLoan.debtor)}&backgroundColor=00d2ff,0072ff`,
+        `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(newLoan.debtor)}&backgroundColor=4f46e5,0ea5e9`,
       amount: Number(newLoan.amount),
       dueDate: newLoan.dueDate,
       dueDateDisplay: formattedDate,
@@ -167,17 +191,15 @@ export function PocketPromiseProvider({ children }) {
       paidAt: null,
     };
 
-    // 1. Optimistic instant local update
     setLoans((prev) => [loanEntry, ...prev.filter((l) => l.id !== loanId)]);
 
-    // 2. Persist directly to Firebase Realtime Database
     try {
       await set(newLoanRef, loanEntry);
       return loanId;
     } catch (err) {
       console.warn('Could not save to Firebase Realtime Database (saved locally in localStorage):', err);
       if (err.message && err.message.toLowerCase().includes('permission')) {
-        toast('Saved locally! To enable Realtime Database sync, allow read/write in Firebase Console Rules.', {
+        toast('Saved locally! Allow read/write in Firebase Realtime Database Rules to sync.', {
           icon: '⚠️',
           duration: 5000,
         });
@@ -186,40 +208,32 @@ export function PocketPromiseProvider({ children }) {
     }
   };
 
-  /**
-   * Mark as repaid: updates both state and Firebase Realtime Database
-   */
   const markAsRepaid = async (loanId) => {
-    // 1. Optimistic update
+    const timestamp = new Date().toISOString();
     setLoans((prev) =>
       prev.map((l) =>
         l.id === loanId
-          ? { ...l, status: 'Repaid', statusType: 'repaid', repaidAt: new Date().toISOString() }
+          ? { ...l, status: 'Repaid', statusType: 'repaid', repaidAt: timestamp, paidAt: timestamp }
           : l
       )
     );
 
-    // 2. Firebase Realtime Database update
     try {
       const loanRef = ref(rtdb, `loans/${loanId}`);
       await update(loanRef, {
         status: 'Repaid',
         statusType: 'repaid',
-        repaidAt: new Date().toISOString(),
+        repaidAt: timestamp,
+        paidAt: timestamp,
       });
     } catch (err) {
       console.warn('Realtime Database markAsRepaid failed (saved locally):', err);
     }
   };
 
-  /**
-   * Delete loan: deletes from both state and Firebase Realtime Database
-   */
   const deleteLoan = async (loanId) => {
-    // 1. Optimistic delete
     setLoans((prev) => prev.filter((l) => l.id !== loanId));
 
-    // 2. Firebase Realtime Database delete
     try {
       const loanRef = ref(rtdb, `loans/${loanId}`);
       await remove(loanRef);
@@ -228,9 +242,6 @@ export function PocketPromiseProvider({ children }) {
     }
   };
 
-  /**
-   * Update loan fields (e.g., remindersCount, lastReminderSent) in state & Realtime Database
-   */
   const updateLoan = async (loanId, updates) => {
     setLoans((prev) =>
       prev.map((l) => (l.id === loanId ? { ...l, ...updates } : l))
@@ -244,20 +255,28 @@ export function PocketPromiseProvider({ children }) {
     }
   };
 
-  const startAICall = (loan) => {
-    setCallingLoan(loan);
-  };
+  const startAICall = (loan) => setCallingLoan(loan);
+  const closeAICall = () => setCallingLoan(null);
 
-  const closeAICall = () => {
-    setCallingLoan(null);
-  };
-
+  const now = new Date();
   const filteredLoans = loans.filter((l) => {
+    const isRepaid = l.status === 'Repaid' || l.statusType === 'repaid';
+    const isOverdue = !isRepaid && l.dueDate && new Date(l.dueDate) < now;
+
+    if (statusFilter === 'active' && isRepaid) return false;
+    if (statusFilter === 'overdue' && !isOverdue) return false;
+    if (statusFilter === 'repaid' && !isRepaid) return false;
+
+    if (activeTab === 'reminders' && isRepaid) return false;
+
     if (!searchQuery.trim()) return true;
     const q = searchQuery.toLowerCase();
     return (
       (l.debtor && l.debtor.toLowerCase().includes(q)) ||
+      (l.borrowerName && l.borrowerName.toLowerCase().includes(q)) ||
       (l.status && l.status.toLowerCase().includes(q)) ||
+      (l.phone && l.phone.toLowerCase().includes(q)) ||
+      (l.email && l.email.toLowerCase().includes(q)) ||
       String(l.amount).includes(q)
     );
   });
@@ -267,12 +286,15 @@ export function PocketPromiseProvider({ children }) {
       value={{
         loans: filteredLoans,
         allLoans: loans,
+        isLoading,
         totalLent,
         totalRecovered,
         outstandingDebt,
         activeRemindersCount,
         searchQuery,
         setSearchQuery,
+        statusFilter,
+        setStatusFilter,
         activeTab,
         setActiveTab,
         isAddModalOpen,
@@ -286,6 +308,8 @@ export function PocketPromiseProvider({ children }) {
         lightboxData,
         openLightbox,
         closeLightbox,
+        aiPrefs,
+        updateAiPrefs,
         addLoan,
         markAsRepaid,
         deleteLoan,

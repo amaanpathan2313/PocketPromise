@@ -1,9 +1,16 @@
 import { useState, useRef } from 'react';
-import { FiX, FiPhone, FiMail, FiUser, FiUploadCloud, FiTrash2, FiImage, FiLoader } from 'react-icons/fi';
+import { FiX, FiUploadCloud, FiTrash2, FiLoader } from 'react-icons/fi';
 import toast from 'react-hot-toast';
 import { usePocketPromise } from '../../context/PocketPromiseContext';
 import { compressImage, formatFileSize } from '../../lib/imageCompressor';
 import { uploadLoanImages } from '../../lib/firebaseStorage';
+import NativeDialog from '../ui/NativeDialog';
+
+const CHANNEL_OPTIONS = [
+  { id: 'ai_call', label: 'AI Voice Call', desc: 'Simulated preview & tracking' },
+  { id: 'email_sent', label: 'Email Notice', desc: 'Multilingual reminder' },
+  { id: 'sms', label: 'SMS Text', desc: 'Status queue marker' },
+];
 
 export default function AddLoanModal() {
   const { isAddModalOpen, setIsAddModalOpen, addLoan } = usePocketPromise();
@@ -16,27 +23,25 @@ export default function AddLoanModal() {
   const [dueDate, setDueDate] = useState('');
   const [channels, setChannels] = useState(['ai_call', 'email_sent', 'sms']);
   const [notes, setNotes] = useState('');
-
-  // Image upload & compression state
-  const [images, setImages] = useState([]); // [{ file, blob, dataUrl, originalSize, compressedSize, savedPercent, id }]
+  const [images, setImages] = useState([]);
   const [isCompressing, setIsCompressing] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  if (!isAddModalOpen) return null;
+  const handleClose = () => {
+    if (!isSubmitting) setIsAddModalOpen(false);
+  };
 
   const handleFileChange = async (e) => {
     const selectedFiles = Array.from(e.target.files || []);
     if (selectedFiles.length === 0) return;
 
     if (images.length + selectedFiles.length > 3) {
-      toast.error('You can upload a maximum of 3 proof images.');
+      toast.error('You can upload up to 3 proof images.');
       return;
     }
 
     setIsCompressing(true);
-    const toastId = toast.loading('Compressing images for ultra-low storage...', {
-      style: { background: '#0c101d', color: '#00D2FF', border: '1px solid #00D2FF' },
-    });
+    const toastId = toast.loading('Compressing proof images...');
 
     try {
       const compressedResults = await Promise.all(
@@ -48,20 +53,17 @@ export default function AddLoanModal() {
           });
           return {
             ...res,
-            id: `img-${Date.now()}-${Math.random().toString(36).substr(2, 6)}`,
+            id: `img-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
             name: file.name,
           };
         })
       );
 
       setImages((prev) => [...prev, ...compressedResults].slice(0, 3));
-      toast.success(
-        `Compressed ${compressedResults.length} image${compressedResults.length > 1 ? 's' : ''} (saved up to 95% storage!)`,
-        { id: toastId, icon: '⚡' }
-      );
+      toast.success(`Compressed ${compressedResults.length} image(s)`, { id: toastId });
     } catch (err) {
       console.error('Compression error:', err);
-      toast.error('Failed to compress some images.', { id: toastId });
+      toast.error('Failed to compress selected images.', { id: toastId });
     } finally {
       setIsCompressing(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -76,44 +78,34 @@ export default function AddLoanModal() {
     setChannels((prev) => {
       if (prev.includes(id)) {
         if (prev.length === 1) {
-          toast.error('Please keep at least one reminder channel selected.');
+          toast.error('Keep at least one reminder channel selected.');
           return prev;
         }
         return prev.filter((c) => c !== id);
-      } else {
-        return [...prev, id];
       }
+      return [...prev, id];
     });
   };
 
   const toggleSelectAll = () => {
-    if (channels.length === 3) {
-      setChannels(['ai_call']);
-    } else {
-      setChannels(['ai_call', 'email_sent', 'sms']);
-    }
+    setChannels((prev) => (prev.length === 3 ? ['ai_call'] : ['ai_call', 'email_sent', 'sms']));
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!debtor.trim() || !amount || !dueDate) {
-      toast.error('Please fill in Debtor Name, Amount, and Due Date');
+      toast.error('Please fill in Debtor Name, Amount, and Promise Date.');
       return;
     }
 
     setIsSubmitting(true);
     const submitToast = toast.loading(
-      images.length > 0 ? 'Uploading proof to Firebase Storage...' : 'Saving loan record...',
-      { style: { background: '#0c101d', color: '#f1f5f9' } }
+      images.length > 0 ? 'Uploading proof & saving loan...' : 'Saving loan record...'
     );
 
     try {
       const tempLoanId = `loan_${Date.now()}`;
-      let uploadedUrls = [];
-
-      if (images.length > 0) {
-        uploadedUrls = await uploadLoanImages(images, tempLoanId);
-      }
+      const uploadedUrls = images.length > 0 ? await uploadLoanImages(images, tempLoanId) : [];
 
       await addLoan({
         debtor: debtor.trim(),
@@ -126,12 +118,8 @@ export default function AddLoanModal() {
         imageUrls: uploadedUrls,
       });
 
-      toast.success(
-        `Loan recorded for ${debtor} with ${uploadedUrls.length} verified proof${uploadedUrls.length !== 1 ? 's' : ''}!`,
-        { id: submitToast, icon: '🚀' }
-      );
+      toast.success(`Loan recorded for ${debtor.trim()}`, { id: submitToast });
 
-      // Reset
       setIsAddModalOpen(false);
       setDebtor('');
       setAmount('');
@@ -150,490 +138,349 @@ export default function AddLoanModal() {
   };
 
   return (
-    <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        backgroundColor: 'rgba(0, 0, 0, 0.78)',
-        backdropFilter: 'blur(8px)',
-        zIndex: 100,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '20px',
-      }}
-      onClick={() => !isSubmitting && setIsAddModalOpen(false)}
+    <NativeDialog
+      isOpen={isAddModalOpen}
+      onClose={handleClose}
+      labelledBy="add-loan-title"
+      preventBackdropClose={isSubmitting}
+      maxWidth="560px"
     >
+      {/* Header */}
       <div
         style={{
-          backgroundColor: '#0e1424',
-          border: '1px solid rgba(0, 210, 255, 0.25)',
-          borderRadius: '18px',
-          width: '100%',
-          maxWidth: '560px',
-          maxHeight: '90vh',
-          overflowY: 'auto',
-          padding: '24px 28px',
-          boxShadow: '0 20px 60px rgba(0, 0, 0, 0.8), 0 0 30px rgba(0, 210, 255, 0.1)',
+          padding: '20px 24px',
+          borderBottom: '1px solid var(--border-subtle)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '12px',
         }}
-        onClick={(e) => e.stopPropagation()}
       >
-        {/* Modal Header */}
+        <div>
+          <h1
+            id="add-loan-title"
+            style={{
+              fontSize: '1.1rem',
+              fontWeight: 600,
+              fontFamily: 'var(--font-display)',
+              color: 'var(--text-primary)',
+              margin: 0,
+            }}
+          >
+            Add New Loan
+          </h1>
+          <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+            Record a borrower promise, optional proof, and reminder preferences.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleClose}
+          disabled={isSubmitting}
+          aria-label="Close add loan dialog"
+          className="saas-btn saas-btn-ghost"
+          style={{ minHeight: '34px', padding: '6px' }}
+        >
+          <FiX size={18} />
+        </button>
+      </div>
+
+      {/* Form */}
+      <form onSubmit={handleSubmit} style={{ padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        <div>
+          <label
+            htmlFor="loan-debtor"
+            style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 500, marginBottom: '6px', color: 'var(--text-secondary)' }}
+          >
+            Debtor Name <span style={{ color: 'var(--danger)' }}>*</span>
+          </label>
+          <input
+            id="loan-debtor"
+            name="debtor"
+            type="text"
+            autoFocus
+            required
+            autoComplete="name"
+            placeholder="e.g. Rahul Sharma"
+            value={debtor}
+            onChange={(e) => setDebtor(e.target.value)}
+            className="saas-input"
+          />
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
+          <div>
+            <label
+              htmlFor="loan-amount"
+              style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 500, marginBottom: '6px', color: 'var(--text-secondary)' }}
+            >
+              Amount (₹ INR) <span style={{ color: 'var(--danger)' }}>*</span>
+            </label>
+            <input
+              id="loan-amount"
+              name="amount"
+              type="number"
+              inputMode="decimal"
+              min="1"
+              step="any"
+              required
+              placeholder="5000"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              className="saas-input tabular-nums"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="loan-due-date"
+              style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 500, marginBottom: '6px', color: 'var(--text-secondary)' }}
+            >
+              Promise Payback Date <span style={{ color: 'var(--danger)' }}>*</span>
+            </label>
+            <input
+              id="loan-due-date"
+              name="dueDate"
+              type="date"
+              required
+              value={dueDate}
+              onChange={(e) => setDueDate(e.target.value)}
+              className="saas-input"
+            />
+          </div>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
+          <div>
+            <label
+              htmlFor="loan-phone"
+              style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 500, marginBottom: '6px', color: 'var(--text-secondary)' }}
+            >
+              Phone Number
+            </label>
+            <input
+              id="loan-phone"
+              name="phone"
+              type="tel"
+              autoComplete="tel"
+              placeholder="+91 98765 43210"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              className="saas-input"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="loan-email"
+              style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 500, marginBottom: '6px', color: 'var(--text-secondary)' }}
+            >
+              Email Address
+            </label>
+            <input
+              id="loan-email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              autocorrect="off"
+              autocapitalize="none"
+              spellCheck={false}
+              placeholder="name@email.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="saas-input"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label
+            htmlFor="loan-notes"
+            style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 500, marginBottom: '6px', color: 'var(--text-secondary)' }}
+          >
+            Notes (Optional)
+          </label>
+          <textarea
+            id="loan-notes"
+            name="notes"
+            rows={2}
+            placeholder="Reason, UPI reference, or agreed terms..."
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            className="saas-input"
+            style={{ minHeight: '72px', resize: 'vertical' }}
+          />
+        </div>
+
+        {/* Proof Upload */}
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
+            <span style={{ fontSize: '0.8125rem', fontWeight: 500, color: 'var(--text-secondary)' }}>
+              Proof Documents (Up to 3)
+            </span>
+            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Auto-compressed</span>
+          </div>
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            multiple
+            onChange={handleFileChange}
+            className="visually-hidden"
+            id="loan-proof-files"
+          />
+
+          {images.length < 3 && (
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isCompressing}
+              className="saas-inset"
+              style={{
+                width: '100%',
+                padding: '16px',
+                borderStyle: 'dashed',
+                borderColor: 'var(--border-strong)',
+                cursor: 'pointer',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: '6px',
+                color: 'var(--text-secondary)',
+              }}
+            >
+              {isCompressing ? <FiLoader size={20} className="animate-spin" /> : <FiUploadCloud size={20} style={{ color: 'var(--primary)' }} />}
+              <span style={{ fontSize: '0.84rem', fontWeight: 500 }}>
+                {isCompressing ? 'Compressing images...' : 'Click to attach receipt or ID proof'}
+              </span>
+              <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                PNG, JPG, or WebP · {images.length}/3 attached
+              </span>
+            </button>
+          )}
+
+          {images.length > 0 && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '10px' }}>
+              {images.map((item) => (
+                <div
+                  key={item.id}
+                  className="saas-inset"
+                  style={{
+                    padding: '8px 12px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '10px',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                    {item.dataUrl && (
+                      <img
+                        src={item.dataUrl}
+                        alt={item.name}
+                        style={{ width: '36px', height: '36px', borderRadius: '6px', objectFit: 'cover', flexShrink: 0 }}
+                      />
+                    )}
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: '0.82rem', fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {item.name}
+                      </div>
+                      <div style={{ fontSize: '0.72rem', color: 'var(--success)' }}>
+                        {formatFileSize(item.compressedSize)} ({item.savedPercent}% smaller)
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => removeImage(item.id)}
+                    aria-label={`Remove ${item.name}`}
+                    className="saas-btn saas-btn-danger"
+                    style={{ minHeight: '30px', padding: '5px 8px' }}
+                  >
+                    <FiTrash2 size={14} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Channels */}
+        <fieldset style={{ border: 'none', padding: 0, margin: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+            <legend style={{ fontSize: '0.8125rem', fontWeight: 500, color: 'var(--text-secondary)' }}>
+              Reminder Channels ({channels.length} selected)
+            </legend>
+            <button
+              type="button"
+              onClick={toggleSelectAll}
+              className="saas-btn saas-btn-ghost"
+              style={{ minHeight: '26px', padding: '2px 8px', fontSize: '0.75rem', color: 'var(--primary)' }}
+            >
+              {channels.length === 3 ? 'Reset to 1' : 'Select All (3)'}
+            </button>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '8px' }}>
+            {CHANNEL_OPTIONS.map((opt) => {
+              const selected = channels.includes(opt.id);
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => toggleChannel(opt.id)}
+                  className="saas-btn"
+                  style={{
+                    flexDirection: 'column',
+                    alignItems: 'flex-start',
+                    padding: '10px 12px',
+                    minHeight: '56px',
+                    textAlign: 'left',
+                    backgroundColor: selected ? 'var(--primary-tint)' : 'var(--bg-inset)',
+                    borderColor: selected ? 'var(--primary-border)' : 'var(--border-subtle)',
+                    color: selected ? 'var(--text-primary)' : 'var(--text-secondary)',
+                  }}
+                >
+                  <span style={{ fontSize: '0.8rem', fontWeight: 600 }}>{opt.label}</span>
+                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 400 }}>
+                    {opt.desc}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+
+        {/* Actions */}
         <div
           style={{
             display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            marginBottom: '18px',
+            justifyContent: 'flex-end',
+            gap: '10px',
+            paddingTop: '12px',
+            borderTop: '1px solid var(--border-subtle)',
           }}
         >
-          <div>
-            <h2
-              style={{
-                fontSize: '1.25rem',
-                fontWeight: 800,
-                color: '#ffffff',
-                fontFamily: 'var(--font-display)',
-                margin: 0,
-              }}
-            >
-              Add New Loan
-            </h2>
-            <p style={{ color: '#94a3b8', fontSize: '0.82rem', marginTop: '2px' }}>
-              Track money lent, attach verified receipts, and automate AI follow-ups
-            </p>
-          </div>
-
           <button
-            onClick={() => !isSubmitting && setIsAddModalOpen(false)}
+            type="button"
+            onClick={handleClose}
             disabled={isSubmitting}
-            style={{
-              background: 'rgba(255, 255, 255, 0.05)',
-              border: 'none',
-              color: '#94a3b8',
-              borderRadius: '8px',
-              padding: '6px',
-              cursor: isSubmitting ? 'not-allowed' : 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-            }}
+            className="saas-btn saas-btn-secondary"
           >
-            <FiX size={18} />
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={isSubmitting || isCompressing}
+            className="saas-btn saas-btn-primary"
+          >
+            {isSubmitting ? 'Saving...' : 'Save Loan'}
           </button>
         </div>
-
-        {/* Form */}
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          {/* Debtor Name */}
-          <div>
-            <label style={{ display: 'block', fontSize: '0.78rem', color: '#94a3b8', marginBottom: '6px' }}>
-              Debtor Name *
-            </label>
-            <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-              <FiUser size={16} style={{ position: 'absolute', left: '12px', color: '#64748b' }} />
-              <input
-                type="text"
-                required
-                placeholder="e.g. Rahul Sharma"
-                value={debtor}
-                onChange={(e) => setDebtor(e.target.value)}
-                style={{
-                  width: '100%',
-                  backgroundColor: '#141b2d',
-                  border: '1px solid rgba(255, 255, 255, 0.1)',
-                  borderRadius: '10px',
-                  padding: '10px 14px 10px 38px',
-                  color: '#ffffff',
-                  fontSize: '0.9rem',
-                  outline: 'none',
-                }}
-              />
-            </div>
-          </div>
-
-          {/* Amount & Due Date */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-            <div>
-              <label style={{ display: 'block', fontSize: '0.78rem', color: '#94a3b8', marginBottom: '6px' }}>
-                Amount (₹ INR) *
-              </label>
-              <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                <span style={{ position: 'absolute', left: '12px', color: '#00D2FF', fontWeight: 700 }}>₹</span>
-                <input
-                  type="number"
-                  step="any"
-                  required
-                  placeholder="5000"
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  style={{
-                    width: '100%',
-                    backgroundColor: '#141b2d',
-                    border: '1px solid rgba(255, 255, 255, 0.1)',
-                    borderRadius: '10px',
-                    padding: '10px 14px 10px 34px',
-                    color: '#ffffff',
-                    fontSize: '0.9rem',
-                    outline: 'none',
-                  }}
-                />
-              </div>
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: '0.78rem', color: '#94a3b8', marginBottom: '6px' }}>
-                Promise Payback Date *
-              </label>
-              <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                <input
-                  type="date"
-                  required
-                  value={dueDate}
-                  onChange={(e) => setDueDate(e.target.value)}
-                  style={{
-                    width: '100%',
-                    backgroundColor: '#141b2d',
-                    border: '1px solid rgba(255, 255, 255, 0.1)',
-                    borderRadius: '10px',
-                    padding: '10px 14px',
-                    color: '#ffffff',
-                    fontSize: '0.9rem',
-                    outline: 'none',
-                  }}
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Phone & Email */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-            <div>
-              <label style={{ display: 'block', fontSize: '0.78rem', color: '#94a3b8', marginBottom: '6px' }}>
-                Phone (For AI Voice Calls)
-              </label>
-              <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                <FiPhone size={15} style={{ position: 'absolute', left: '12px', color: '#64748b' }} />
-                <input
-                  type="tel"
-                  placeholder="+91 98765 43210"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  style={{
-                    width: '100%',
-                    backgroundColor: '#141b2d',
-                    border: '1px solid rgba(255, 255, 255, 0.1)',
-                    borderRadius: '10px',
-                    padding: '10px 14px 10px 36px',
-                    color: '#ffffff',
-                    fontSize: '0.86rem',
-                    outline: 'none',
-                  }}
-                />
-              </div>
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: '0.78rem', color: '#94a3b8', marginBottom: '6px' }}>
-                Email (For Statements)
-              </label>
-              <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                <FiMail size={15} style={{ position: 'absolute', left: '12px', color: '#64748b' }} />
-                <input
-                  type="email"
-                  placeholder="name@email.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  style={{
-                    width: '100%',
-                    backgroundColor: '#141b2d',
-                    border: '1px solid rgba(255, 255, 255, 0.1)',
-                    borderRadius: '10px',
-                    padding: '10px 14px 10px 36px',
-                    color: '#ffffff',
-                    fontSize: '0.86rem',
-                    outline: 'none',
-                  }}
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Proof Images Upload (2-3 Images with High Compression) */}
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
-              <label style={{ fontSize: '0.78rem', color: '#94a3b8', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <FiImage size={14} color="#00D2FF" />
-                Proof Documents & Receipts ({images.length}/3)
-              </label>
-              <span style={{ fontSize: '0.72rem', color: '#00D2FF', fontWeight: 600 }}>
-                ⚡ Auto-Compressed
-              </span>
-            </div>
-
-            {/* Hidden Input */}
-            <input
-              type="file"
-              ref={fileInputRef}
-              accept="image/*"
-              multiple
-              onChange={handleFileChange}
-              style={{ display: 'none' }}
-              disabled={isCompressing || isSubmitting || images.length >= 3}
-            />
-
-            {/* Upload Drop Zone if less than 3 images */}
-            {images.length < 3 && (
-              <div
-                onClick={() => fileInputRef.current && fileInputRef.current.click()}
-                style={{
-                  border: '1.5px dashed rgba(0, 210, 255, 0.3)',
-                  borderRadius: '10px',
-                  backgroundColor: 'rgba(0, 210, 255, 0.04)',
-                  padding: '14px',
-                  textAlign: 'center',
-                  cursor: isCompressing ? 'wait' : 'pointer',
-                  transition: 'all 0.2s',
-                  marginBottom: images.length > 0 ? '10px' : '0',
-                }}
-                onMouseEnter={(e) => (e.currentTarget.style.borderColor = '#00D2FF')}
-                onMouseLeave={(e) => (e.currentTarget.style.borderColor = 'rgba(0, 210, 255, 0.3)')}
-              >
-                {isCompressing ? (
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', color: '#00D2FF' }}>
-                    <FiLoader className="animate-spin" size={18} />
-                    <span style={{ fontSize: '0.82rem', fontWeight: 600 }}>Compressing & optimizing image...</span>
-                  </div>
-                ) : (
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px' }}>
-                    <FiUploadCloud size={20} color="#00D2FF" />
-                    <div style={{ textAlign: 'left' }}>
-                      <div style={{ color: '#ffffff', fontSize: '0.84rem', fontWeight: 600 }}>
-                        Click to upload receipts, promissory notes, or ID proof
-                      </div>
-                      <div style={{ color: '#64748b', fontSize: '0.72rem' }}>
-                        Supports JPG, PNG, WEBP (Max 3 images • Auto-compressed by &gt;90%)
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Preview Cards */}
-            {images.length > 0 && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                {images.map((item) => (
-                  <div
-                    key={item.id}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      backgroundColor: '#141b2d',
-                      border: '1px solid rgba(255, 255, 255, 0.08)',
-                      borderRadius: '8px',
-                      padding: '8px 12px',
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
-                      <img
-                        src={item.dataUrl}
-                        alt="Preview"
-                        style={{
-                          width: '40px',
-                          height: '40px',
-                          borderRadius: '6px',
-                          objectFit: 'cover',
-                          border: '1px solid rgba(0, 210, 255, 0.3)',
-                          flexShrink: 0,
-                        }}
-                      />
-                      <div style={{ minWidth: 0 }}>
-                        <div
-                          style={{
-                            fontSize: '0.82rem',
-                            fontWeight: 600,
-                            color: '#ffffff',
-                            whiteSpace: 'nowrap',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            maxWidth: '220px',
-                          }}
-                        >
-                          {item.name}
-                        </div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.72rem' }}>
-                          <span style={{ color: '#64748b' }}>{formatFileSize(item.originalSize)}</span>
-                          <span style={{ color: '#00D2FF' }}>→ {formatFileSize(item.compressedSize)}</span>
-                          <span
-                            style={{
-                              backgroundColor: 'rgba(16, 185, 129, 0.15)',
-                              color: '#10b981',
-                              padding: '1px 5px',
-                              borderRadius: '4px',
-                              fontWeight: 700,
-                              fontSize: '0.68rem',
-                            }}
-                          >
-                            -{item.savedPercent}%
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => removeImage(item.id)}
-                      disabled={isSubmitting}
-                      style={{
-                        background: 'transparent',
-                        border: 'none',
-                        color: '#64748b',
-                        cursor: 'pointer',
-                        padding: '6px',
-                      }}
-                      onMouseEnter={(e) => (e.currentTarget.style.color = '#f43f5e')}
-                      onMouseLeave={(e) => (e.currentTarget.style.color = '#64748b')}
-                    >
-                      <FiTrash2 size={16} />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Preferred Reminder Channels (Multi-Select) */}
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
-              <label style={{ fontSize: '0.78rem', color: '#94a3b8' }}>
-                Follow-Up Channels ({channels.length} of 3 selected)
-              </label>
-              <button
-                type="button"
-                onClick={toggleSelectAll}
-                style={{
-                  background: 'transparent',
-                  border: 'none',
-                  color: '#00D2FF',
-                  fontSize: '0.72rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  padding: '0 4px',
-                }}
-              >
-                {channels.length === 3 ? 'Clear to 1' : 'Select All (All 3)'}
-              </button>
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
-              {[
-                { id: 'ai_call', label: '🎙️ AI Voice Call' },
-                { id: 'email_sent', label: '✉️ Email Notice' },
-                { id: 'sms', label: '💬 SMS Text' },
-              ].map((opt) => {
-                const isSelected = channels.includes(opt.id);
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => toggleChannel(opt.id)}
-                    style={{
-                      backgroundColor: isSelected ? 'rgba(0, 210, 255, 0.16)' : '#141b2d',
-                      border: isSelected ? '1.5px solid #00D2FF' : '1px solid rgba(255, 255, 255, 0.08)',
-                      color: isSelected ? '#ffffff' : '#94a3b8',
-                      padding: '10px 6px',
-                      borderRadius: '10px',
-                      fontSize: '0.78rem',
-                      fontWeight: isSelected ? 700 : 500,
-                      cursor: 'pointer',
-                      textAlign: 'center',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '6px',
-                      transition: 'all 0.18s ease',
-                      boxShadow: isSelected ? '0 0 12px rgba(0, 210, 255, 0.25)' : 'none',
-                    }}
-                  >
-                    <span>{opt.label}</span>
-                    {isSelected && (
-                      <span
-                        style={{
-                          width: '16px',
-                          height: '16px',
-                          borderRadius: '50%',
-                          backgroundColor: '#00D2FF',
-                          color: '#0e1424',
-                          fontSize: '0.65rem',
-                          fontWeight: 800,
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                        }}
-                      >
-                        ✓
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Submit CTA */}
-          <div style={{ marginTop: '10px', display: 'flex', gap: '10px' }}>
-            <button
-              type="button"
-              onClick={() => setIsAddModalOpen(false)}
-              disabled={isSubmitting}
-              style={{
-                flex: 1,
-                backgroundColor: 'rgba(255, 255, 255, 0.05)',
-                border: '1px solid rgba(255, 255, 255, 0.1)',
-                color: '#cbd5e1',
-                borderRadius: '10px',
-                padding: '12px',
-                fontSize: '0.88rem',
-                fontWeight: 600,
-                cursor: isSubmitting ? 'not-allowed' : 'pointer',
-              }}
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={isSubmitting || isCompressing}
-              style={{
-                flex: 2,
-                backgroundColor: '#0072FF',
-                backgroundImage: 'linear-gradient(135deg, #0072FF 0%, #00D2FF 100%)',
-                border: 'none',
-                color: '#ffffff',
-                borderRadius: '10px',
-                padding: '12px',
-                fontSize: '0.88rem',
-                fontWeight: 700,
-                cursor: isSubmitting || isCompressing ? 'wait' : 'pointer',
-                boxShadow: '0 4px 16px rgba(0, 114, 255, 0.4)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '8px',
-                opacity: isSubmitting || isCompressing ? 0.7 : 1,
-              }}
-            >
-              {isSubmitting ? (
-                <>
-                  <FiLoader className="animate-spin" size={16} />
-                  <span>Saving & Uploading Proof...</span>
-                </>
-              ) : (
-                <span>Save & Activate Reminders</span>
-              )}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+      </form>
+    </NativeDialog>
   );
 }

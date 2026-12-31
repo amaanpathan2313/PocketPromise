@@ -1,52 +1,127 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Outlet } from 'react-router-dom';
 import PocketPromiseSidebar from './PocketPromiseSidebar';
 import HeaderBar from '../dashboard/HeaderBar';
-import { PocketPromiseProvider } from '../../context/PocketPromiseContext';
+import AddLoanModal from '../modals/AddLoanModal';
+import AICallSimulatorModal from '../modals/AICallSimulatorModal';
+import SendEmailModal from '../modals/SendEmailModal';
+import ImageLightboxModal from '../modals/ImageLightboxModal';
+import { PocketPromiseProvider, usePocketPromise } from '../../context/PocketPromiseContext';
 
-export default function AppShell() {
+const SIDEBAR_STORAGE_KEY = 'pocket_promise_sidebar_open';
+
+function AppShellContent() {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(() => {
+    try {
+      const saved = localStorage.getItem(SIDEBAR_STORAGE_KEY);
+      return saved === null ? true : saved === 'true';
+    } catch {
+      return true;
+    }
+  });
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)').matches : true
+  );
+
+  const { lightboxData, closeLightbox } = usePocketPromise();
+
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const onChange = (e) => setIsDesktop(e.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(SIDEBAR_STORAGE_KEY, String(desktopSidebarOpen));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [desktopSidebarOpen]);
+
+  const handleToggleSidebar = () => {
+    if (isDesktop) {
+      setDesktopSidebarOpen((prev) => !prev);
+    } else {
+      setMobileSidebarOpen((prev) => !prev);
+    }
+  };
+
+  const handleCloseSidebar = () => {
+    if (isDesktop) {
+      setDesktopSidebarOpen(false);
+    } else {
+      setMobileSidebarOpen(false);
+    }
+  };
+
+  const sidebarOpen = isDesktop ? desktopSidebarOpen : mobileSidebarOpen;
 
   return (
-    <PocketPromiseProvider>
+    <div
+      style={{
+        display: 'flex',
+        minHeight: '100dvh',
+        backgroundColor: 'var(--bg-canvas)',
+        color: 'var(--text-primary)',
+        fontFamily: 'var(--font-sans)',
+      }}
+    >
+      {/* Navigation Sidebar */}
+      <PocketPromiseSidebar
+        desktopOpen={desktopSidebarOpen}
+        mobileOpen={mobileSidebarOpen}
+        isDesktop={isDesktop}
+        onCloseSidebar={handleCloseSidebar}
+        onCloseMobile={() => setMobileSidebarOpen(false)}
+      />
+
+      {/* Main Content Workspace */}
       <div
         style={{
+          flex: 1,
           display: 'flex',
-          minHeight: '100vh',
-          backgroundColor: '#080c16',
-          color: '#f8fafc',
-          overflowX: 'hidden',
-          fontFamily: 'var(--font-primary)',
+          flexDirection: 'column',
+          minWidth: 0,
         }}
       >
-        {/* Left Sidebar Navigation */}
-        <PocketPromiseSidebar
-          mobileOpen={mobileSidebarOpen}
-          onCloseMobile={() => setMobileSidebarOpen(false)}
+        <HeaderBar
+          sidebarOpen={sidebarOpen}
+          onToggleSidebar={handleToggleSidebar}
         />
 
-        {/* Right Main Content Panel */}
-        <div
+        <main
           style={{
             flex: 1,
-            display: 'flex',
-            flexDirection: 'column',
-            minWidth: 0,
-            padding: '0 28px',
-            maxWidth: '1600px',
-            margin: '0 auto',
-            width: '100%',
+            width: 'min(100%, 1440px)',
+            marginInline: 'auto',
+            padding: '24px clamp(16px, 2.5vw, 32px) 40px',
           }}
         >
-          {/* Top Header */}
-          <HeaderBar onOpenMobile={() => setMobileSidebarOpen(true)} />
-
-          {/* Page View */}
-          <main style={{ flex: 1 }}>
-            <Outlet />
-          </main>
-        </div>
+          <Outlet />
+        </main>
       </div>
+
+      {/* Global Modals (available across /dashboard, /history, and /settings) */}
+      <AddLoanModal />
+      <AICallSimulatorModal />
+      <SendEmailModal />
+      <ImageLightboxModal
+        isOpen={lightboxData.isOpen}
+        images={lightboxData.images}
+        title={lightboxData.title}
+        onClose={closeLightbox}
+      />
+    </div>
+  );
+}
+
+export default function AppShell() {
+  return (
+    <PocketPromiseProvider>
+      <AppShellContent />
     </PocketPromiseProvider>
   );
 }

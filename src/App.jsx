@@ -1,10 +1,12 @@
+import { lazy, Suspense } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { SignIn, SignUp, useAuth } from '@clerk/clerk-react';
 import { Toaster } from 'react-hot-toast';
 import AppShell from './components/layout/AppShell';
-import DashboardPage from './pages/DashboardPage';
-import HistoryPage from './pages/HistoryPage';
-import SettingsPage from './pages/SettingsPage';
+
+const DashboardPage = lazy(() => import('./pages/DashboardPage'));
+const HistoryPage = lazy(() => import('./pages/HistoryPage'));
+const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 
 function AuthLoadingScreen() {
   return (
@@ -14,12 +16,12 @@ function AuthLoadingScreen() {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        background: '#080c16',
-        color: '#94a3b8',
-        fontSize: '0.95rem',
+        backgroundColor: 'var(--bg-canvas)',
+        color: 'var(--text-muted)',
+        fontSize: '0.9rem',
       }}
     >
-      Loading session...
+      Loading workspace...
     </div>
   );
 }
@@ -56,18 +58,17 @@ export default function App() {
         toastOptions={{
           duration: 3500,
           style: {
-            background: '#0c101d',
-            color: '#f1f5f9',
-            border: '1px solid rgba(0, 210, 255, 0.25)',
+            background: 'var(--bg-elevated)',
+            color: 'var(--text-primary)',
+            border: '1px solid var(--border-subtle)',
             borderRadius: '12px',
-            fontSize: '0.88rem',
-            boxShadow: '0 8px 30px rgba(0, 0, 0, 0.6)',
+            fontSize: '0.875rem',
+            boxShadow: 'var(--shadow-medium)',
           },
         }}
       />
 
       <Routes>
-        {/* Main Dashboard Layout (AppShell) */}
         <Route
           element={
             <ProtectedRoute>
@@ -75,13 +76,40 @@ export default function App() {
             </ProtectedRoute>
           }
         >
-          <Route path="/" element={<DashboardPage />} />
-          <Route path="/dashboard" element={<DashboardPage />} />
-          <Route path="/history" element={<HistoryPage />} />
-          <Route path="/settings" element={<SettingsPage />} />
+          <Route
+            path="/"
+            element={
+              <Suspense fallback={<AuthLoadingScreen />}>
+                <DashboardPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/dashboard"
+            element={
+              <Suspense fallback={<AuthLoadingScreen />}>
+                <DashboardPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/history"
+            element={
+              <Suspense fallback={<AuthLoadingScreen />}>
+                <HistoryPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/settings"
+            element={
+              <Suspense fallback={<AuthLoadingScreen />}>
+                <SettingsPage />
+              </Suspense>
+            }
+          />
         </Route>
 
-        {/* Clerk Auth Pages */}
         <Route
           path="/sign-in/*"
           element={
@@ -90,9 +118,11 @@ export default function App() {
                 style={{
                   minHeight: '100dvh',
                   display: 'flex',
+                  flexDirection: 'column',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  background: '#080c16',
+                  padding: '24px',
+                  backgroundColor: 'var(--bg-canvas)',
                 }}
               >
                 <SignIn
@@ -105,6 +135,7 @@ export default function App() {
             </PublicAuthRoute>
           }
         />
+
         <Route
           path="/sign-up/*"
           element={
@@ -113,9 +144,11 @@ export default function App() {
                 style={{
                   minHeight: '100dvh',
                   display: 'flex',
+                  flexDirection: 'column',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  background: '#080c16',
+                  padding: '24px',
+                  backgroundColor: 'var(--bg-canvas)',
                 }}
               >
                 <SignUp
@@ -129,7 +162,6 @@ export default function App() {
           }
         />
 
-        {/* Catch-all */}
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Routes>
     </>

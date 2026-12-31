@@ -1,211 +1,380 @@
+import { useState, useRef, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useUser } from '@clerk/clerk-react';
-import { FiSearch, FiBell, FiPlus, FiMenu } from 'react-icons/fi';
+import {
+  FiSearch,
+  FiBell,
+  FiPlus,
+  FiMenu,
+  FiSun,
+  FiMoon,
+  FiMail,
+  FiCheckCircle,
+  FiX,
+} from 'react-icons/fi';
+import toast from 'react-hot-toast';
 import { usePocketPromise } from '../../context/PocketPromiseContext';
+import { useTheme } from '../../context/ThemeContext';
 
-export default function HeaderBar({ onOpenMobile }) {
+const PAGE_TITLES = {
+  '/history': { title: 'Transaction History', subtitle: 'Settled loans and repayment archive' },
+  '/settings': { title: 'Settings', subtitle: 'Account profile, appearance, and reminder preferences' },
+};
+
+const TAB_TITLES = {
+  dashboard: { title: 'Dashboard', subtitle: 'Track lent money, recovery progress, and active reminders' },
+  debtors: { title: 'Debtors & Loans', subtitle: 'All recorded borrower promises and balances' },
+  reminders: { title: 'Active Reminders', subtitle: 'Pending and overdue promises requiring follow-up' },
+  analytics: { title: 'Analytics', subtitle: 'Cash flow, repayment distribution, and overdue aging' },
+};
+
+export default function HeaderBar({ sidebarOpen = true, onToggleSidebar }) {
   const { user } = useUser();
-  const { searchQuery, setSearchQuery, setIsAddModalOpen, activeRemindersCount } = usePocketPromise();
+  const { theme, toggleTheme } = useTheme();
+  const location = useLocation();
+  const {
+    allLoans,
+    searchQuery,
+    setSearchQuery,
+    setIsAddModalOpen,
+    activeRemindersCount,
+    activeTab,
+    startEmail,
+    markAsRepaid,
+  } = usePocketPromise();
 
-  const userName = user?.firstName || 'User';
+  const [notifOpen, setNotifOpen] = useState(false);
+  const notifContainerRef = useRef(null);
+
+  useEffect(() => {
+    if (!notifOpen) return;
+    const handleOutside = (e) => {
+      if (notifContainerRef.current && !notifContainerRef.current.contains(e.target)) {
+        setNotifOpen(false);
+      }
+    };
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') setNotifOpen(false);
+    };
+    document.addEventListener('pointerdown', handleOutside);
+    window.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('pointerdown', handleOutside);
+      window.removeEventListener('keydown', handleEsc);
+    };
+  }, [notifOpen]);
+
+  const userName = user?.firstName || 'there';
+  const routeHeader = PAGE_TITLES[location.pathname];
+  const headerMeta = routeHeader || TAB_TITLES[activeTab] || TAB_TITLES.dashboard;
+
+  const pendingLoans = (allLoans || []).filter(
+    (l) => l.status !== 'Repaid' && l.statusType !== 'repaid'
+  );
 
   return (
     <header
       style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        padding: '24px 0 20px 0',
-        gap: '20px',
-        flexWrap: 'wrap',
+        position: 'sticky',
+        top: 0,
+        zIndex: 30,
+        backgroundColor: 'var(--bg-canvas)',
+        borderBottom: '1px solid var(--border-subtle)',
+        padding: '14px clamp(16px, 2.5vw, 32px)',
       }}
     >
-      {/* Left: Greeting & Subtitle */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-        {/* Mobile menu toggle */}
-        <button
-          onClick={onOpenMobile}
-          style={{
-            background: 'rgba(255, 255, 255, 0.05)',
-            border: '1px solid rgba(255, 255, 255, 0.1)',
-            color: '#f1f5f9',
-            padding: '8px',
-            borderRadius: '8px',
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-          className="lg:hidden"
-        >
-          <FiMenu size={20} />
-        </button>
-
-        <div>
-          <h1
-            style={{
-              fontSize: '1.75rem',
-              fontWeight: 800,
-              fontFamily: 'var(--font-display)',
-              color: '#ffffff',
-              letterSpacing: '-0.02em',
-              margin: 0,
-              lineHeight: 1.2,
-            }}
-          >
-            Welcome back, {userName}
-          </h1>
-          <p
-            style={{
-              color: '#94a3b8',
-              fontSize: '0.86rem',
-              marginTop: '4px',
-              fontWeight: 400,
-            }}
-          >
-            Track past lent money and automate reminders
-          </p>
-        </div>
-      </div>
-
-      {/* Right: Search, Notifications, + Add New Loan CTA */}
       <div
         style={{
+          width: 'min(100%, 1440px)',
+          marginInline: 'auto',
           display: 'flex',
           alignItems: 'center',
-          gap: '12px',
+          justifyContent: 'space-between',
+          gap: '16px',
           flexWrap: 'wrap',
         }}
       >
-        {/* Search Bar */}
-        <div
-          style={{
-            position: 'relative',
-            display: 'flex',
-            alignItems: 'center',
-          }}
-        >
-          <FiSearch
-            size={16}
-            style={{
-              position: 'absolute',
-              left: '14px',
-              color: '#64748b',
-              pointerEvents: 'none',
-            }}
-          />
-          <input
-            type="text"
-            placeholder="Search"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            style={{
-              backgroundColor: '#111726',
-              border: '1px solid rgba(255, 255, 255, 0.08)',
-              borderRadius: '9999px',
-              padding: '9px 16px 9px 38px',
-              color: '#f8fafc',
-              fontSize: '0.88rem',
-              outline: 'none',
-              width: '180px',
-              transition: 'all 0.2s ease',
-            }}
-            onFocus={(e) => {
-              e.target.style.borderColor = 'rgba(0, 210, 255, 0.4)';
-              e.target.style.boxShadow = '0 0 12px rgba(0, 210, 255, 0.15)';
-              e.target.style.width = '220px';
-            }}
-            onBlur={(e) => {
-              e.target.style.borderColor = 'rgba(255, 255, 255, 0.08)';
-              e.target.style.boxShadow = 'none';
-              e.target.style.width = '180px';
-            }}
-          />
-        </div>
-
-        {/* Notification Bell */}
-        <div style={{ position: 'relative' }}>
+        {/* Left: Sidebar Toggle + Title */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
           <button
-            style={{
-              width: '40px',
-              height: '40px',
-              borderRadius: '50%',
-              backgroundColor: '#111726',
-              border: '1px solid rgba(255, 255, 255, 0.08)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: '#cbd5e1',
-              cursor: 'pointer',
-              transition: 'all 0.2s ease',
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.08)';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.backgroundColor = '#111726';
-            }}
+            type="button"
+            onClick={onToggleSidebar}
+            aria-controls="primary-sidebar"
+            aria-expanded={sidebarOpen}
+            aria-label={sidebarOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            title={sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
+            className="saas-btn saas-btn-secondary"
+            style={{ minHeight: '38px', padding: '8px' }}
           >
-            <FiBell size={18} />
+            <FiMenu size={18} />
           </button>
-          {/* Badge */}
-          {activeRemindersCount > 0 && (
-            <span
+
+          <div style={{ minWidth: 0 }}>
+            <h1
               style={{
-                position: 'absolute',
-                top: '-3px',
-                right: '-3px',
-                width: '18px',
-                height: '18px',
-                borderRadius: '50%',
-                backgroundColor: '#0072FF',
-                color: '#ffffff',
-                fontSize: '0.7rem',
-                fontWeight: 700,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                boxShadow: '0 0 8px rgba(0, 114, 255, 0.6)',
-                border: '2px solid #0c101c',
+                fontSize: 'clamp(1.15rem, 1.8vw, 1.35rem)',
+                fontWeight: 600,
+                fontFamily: 'var(--font-display)',
+                color: 'var(--text-primary)',
+                letterSpacing: '-0.02em',
+                margin: 0,
+                lineHeight: 1.2,
               }}
             >
-              {activeRemindersCount}
-            </span>
-          )}
+              {location.pathname === '/' || location.pathname === '/dashboard'
+                ? activeTab === 'dashboard'
+                  ? `Welcome back, ${userName}`
+                  : headerMeta.title
+                : headerMeta.title}
+            </h1>
+            <p
+              style={{
+                color: 'var(--text-muted)',
+                fontSize: '0.8125rem',
+                marginTop: '2px',
+              }}
+            >
+              {headerMeta.subtitle}
+            </p>
+          </div>
         </div>
 
-        {/* Add New Loan Button */}
-        <button
-          onClick={() => setIsAddModalOpen(true)}
+        {/* Right: Search, Theme, Notifications, Primary CTA */}
+        <div
           style={{
-            backgroundColor: '#0072FF',
-            backgroundImage: 'linear-gradient(135deg, #0072FF 0%, #0099FF 100%)',
-            color: '#ffffff',
-            border: 'none',
-            borderRadius: '10px',
-            padding: '10px 18px',
-            fontSize: '0.88rem',
-            fontWeight: 700,
-            cursor: 'pointer',
             display: 'flex',
             alignItems: 'center',
-            gap: '6px',
-            boxShadow: '0 4px 14px rgba(0, 114, 255, 0.35)',
-            transition: 'all 0.2s ease',
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.boxShadow = '0 6px 20px rgba(0, 114, 255, 0.5)';
-            e.currentTarget.style.transform = 'translateY(-1px)';
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.boxShadow = '0 4px 14px rgba(0, 114, 255, 0.35)';
-            e.currentTarget.style.transform = 'translateY(0)';
+            gap: '10px',
+            flexWrap: 'wrap',
           }}
         >
-          <FiPlus size={16} strokeWidth={2.5} />
-          <span>Add New Loan</span>
-        </button>
+          <search>
+            <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+              <FiSearch
+                size={15}
+                style={{
+                  position: 'absolute',
+                  left: '12px',
+                  color: 'var(--text-muted)',
+                  pointerEvents: 'none',
+                }}
+              />
+              <input
+                type="search"
+                aria-label="Search loans"
+                placeholder="Search debtor or amount..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="saas-input"
+                style={{
+                  minHeight: '38px',
+                  paddingLeft: '36px',
+                  paddingRight: searchQuery ? '32px' : '12px',
+                  width: 'clamp(180px, 20vw, 240px)',
+                  fontSize: '0.875rem',
+                }}
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="Clear search"
+                  style={{
+                    position: 'absolute',
+                    right: '8px',
+                    background: 'transparent',
+                    border: 'none',
+                    color: 'var(--text-muted)',
+                    cursor: 'pointer',
+                    padding: '4px',
+                    display: 'flex',
+                    alignItems: 'center',
+                  }}
+                >
+                  <FiX size={14} />
+                </button>
+              )}
+            </div>
+          </search>
+
+          {/* Theme Switch */}
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+            title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
+            className="saas-btn saas-btn-secondary"
+            style={{ minHeight: '38px', width: '38px', padding: 0 }}
+          >
+            {theme === 'dark' ? <FiSun size={16} /> : <FiMoon size={16} />}
+          </button>
+
+          {/* Notification Bell Popover */}
+          <div ref={notifContainerRef} style={{ position: 'relative' }}>
+            <button
+              type="button"
+              onClick={() => setNotifOpen((prev) => !prev)}
+              aria-expanded={notifOpen}
+              aria-controls="header-reminders-popover"
+              aria-label={`Active reminders (${activeRemindersCount})`}
+              title="Active reminders"
+              className="saas-btn saas-btn-secondary"
+              style={{ minHeight: '38px', width: '38px', padding: 0, position: 'relative' }}
+            >
+              <FiBell size={16} />
+              {activeRemindersCount > 0 && (
+                <span
+                  className="tabular-nums"
+                  style={{
+                    position: 'absolute',
+                    top: '-5px',
+                    right: '-5px',
+                    minWidth: '18px',
+                    height: '18px',
+                    padding: '0 5px',
+                    borderRadius: '9999px',
+                    backgroundColor: 'var(--primary)',
+                    color: 'var(--text-inverse)',
+                    fontSize: '0.6875rem',
+                    fontWeight: 600,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    border: '2px solid var(--bg-canvas)',
+                  }}
+                >
+                  {activeRemindersCount}
+                </span>
+              )}
+            </button>
+
+            {notifOpen && (
+              <div
+                id="header-reminders-popover"
+                role="region"
+                aria-label="Pending reminders"
+                className="saas-card"
+                style={{
+                  position: 'absolute',
+                  right: 0,
+                  top: 'calc(100% + 8px)',
+                  width: 'min(92vw, 340px)',
+                  backgroundColor: 'var(--bg-elevated)',
+                  boxShadow: 'var(--shadow-strong)',
+                  zIndex: 60,
+                  overflow: 'hidden',
+                }}
+              >
+                <div
+                  style={{
+                    padding: '12px 16px',
+                    borderBottom: '1px solid var(--border-subtle)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                  }}
+                >
+                  <span style={{ fontSize: '0.875rem', fontWeight: 600 }}>
+                    Pending Follow-ups ({pendingLoans.length})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setNotifOpen(false)}
+                    aria-label="Close notifications"
+                    className="saas-btn saas-btn-ghost"
+                    style={{ minHeight: '28px', padding: '4px' }}
+                  >
+                    <FiX size={14} />
+                  </button>
+                </div>
+
+                <div style={{ maxHeight: '300px', overflowY: 'auto' }}>
+                  {pendingLoans.length === 0 ? (
+                    <div style={{ padding: '24px 16px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.84rem' }}>
+                      No pending reminders right now.
+                    </div>
+                  ) : (
+                    pendingLoans.slice(0, 6).map((loan) => {
+                      const isOverdue = loan.dueDate && new Date(loan.dueDate) < new Date();
+                      return (
+                        <div
+                          key={loan.id}
+                          style={{
+                            padding: '12px 16px',
+                            borderBottom: '1px solid var(--border-subtle)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: '10px',
+                          }}
+                        >
+                          <div style={{ minWidth: 0 }}>
+                            <div
+                              style={{
+                                fontSize: '0.85rem',
+                                fontWeight: 600,
+                                color: 'var(--text-primary)',
+                                whiteSpace: 'nowrap',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                              }}
+                            >
+                              {loan.debtor}
+                            </div>
+                            <div style={{ fontSize: '0.75rem', color: isOverdue ? 'var(--warning)' : 'var(--text-muted)' }}>
+                              ₹{Number(loan.amount || 0).toLocaleString('en-IN')} · Due {loan.dueDateDisplay || loan.dueDate}
+                            </div>
+                          </div>
+
+                          <div style={{ display: 'flex', gap: '4px', flexShrink: 0 }}>
+                            <button
+                              type="button"
+                              title="Send Email Reminder"
+                              aria-label={`Email ${loan.debtor}`}
+                              onClick={() => {
+                                setNotifOpen(false);
+                                startEmail(loan);
+                              }}
+                              className="saas-btn saas-btn-secondary"
+                              style={{ minHeight: '30px', padding: '5px 8px' }}
+                            >
+                              <FiMail size={13} />
+                            </button>
+                            <button
+                              type="button"
+                              title="Mark as Repaid"
+                              aria-label={`Mark ${loan.debtor} repaid`}
+                              onClick={() => {
+                                markAsRepaid(loan.id);
+                                toast.success(`Marked ${loan.debtor} as repaid`);
+                              }}
+                              className="saas-btn saas-btn-secondary"
+                              style={{ minHeight: '30px', padding: '5px 8px', color: 'var(--success)' }}
+                            >
+                              <FiCheckCircle size={13} />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Primary CTA */}
+          <button
+            type="button"
+            onClick={() => setIsAddModalOpen(true)}
+            className="saas-btn saas-btn-primary"
+            style={{ minHeight: '38px' }}
+          >
+            <FiPlus size={16} />
+            <span>Add New Loan</span>
+          </button>
+        </div>
       </div>
     </header>
   );
 }
-

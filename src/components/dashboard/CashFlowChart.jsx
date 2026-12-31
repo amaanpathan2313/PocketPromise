@@ -8,52 +8,48 @@ import {
   Tooltip,
   CartesianGrid,
 } from 'recharts';
-import { FiMoreVertical, FiTrendingUp } from 'react-icons/fi';
+import { FiTrendingUp } from 'react-icons/fi';
 import { usePocketPromise } from '../../context/PocketPromiseContext';
 
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 function CustomTooltip({ active, payload, label }) {
-  if (active && payload && payload.length) {
-    return (
-      <div
-        style={{
-          backgroundColor: '#0c101d',
-          border: '1px solid rgba(255, 255, 255, 0.12)',
-          borderRadius: '10px',
-          padding: '10px 14px',
-          boxShadow: '0 8px 24px rgba(0, 0, 0, 0.5)',
-        }}
-      >
-        <p style={{ color: '#94a3b8', fontSize: '0.78rem', marginBottom: '6px', fontWeight: 600 }}>
-          {label}
-        </p>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#00D2FF' }} />
-            <span style={{ color: '#cbd5e1', fontSize: '0.82rem' }}>Lent:</span>
-            <span style={{ color: '#ffffff', fontWeight: 700, fontSize: '0.82rem' }}>
-              ₹{Number(payload[0]?.value || 0).toLocaleString('en-IN')}
-            </span>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#10B981' }} />
-            <span style={{ color: '#cbd5e1', fontSize: '0.82rem' }}>Recovered:</span>
-            <span style={{ color: '#ffffff', fontWeight: 700, fontSize: '0.82rem' }}>
-              ₹{Number(payload[1]?.value || 0).toLocaleString('en-IN')}
-            </span>
-          </div>
+  if (!active || !payload?.length) return null;
+  return (
+    <div
+      className="saas-card"
+      style={{
+        backgroundColor: 'var(--bg-elevated)',
+        padding: '10px 14px',
+        boxShadow: 'var(--shadow-medium)',
+      }}
+    >
+      <p style={{ color: 'var(--text-muted)', fontSize: '0.75rem', marginBottom: '6px', fontWeight: 600 }}>
+        {label}
+      </p>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.82rem' }}>
+          <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: 'var(--primary)' }} />
+          <span style={{ color: 'var(--text-secondary)' }}>Lent:</span>
+          <span className="tabular-nums" style={{ color: 'var(--text-primary)', fontWeight: 600 }}>
+            ₹{Number(payload[0]?.value || 0).toLocaleString('en-IN')}
+          </span>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.82rem' }}>
+          <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: 'var(--success)' }} />
+          <span style={{ color: 'var(--text-secondary)' }}>Recovered:</span>
+          <span className="tabular-nums" style={{ color: 'var(--text-primary)', fontWeight: 600 }}>
+            ₹{Number(payload[1]?.value || 0).toLocaleString('en-IN')}
+          </span>
         </div>
       </div>
-    );
-  }
-  return null;
+    </div>
+  );
 }
 
 export default function CashFlowChart() {
   const { allLoans } = usePocketPromise();
 
-  // Generate dynamic 6-month timeline based on real data
   const chartData = useMemo(() => {
     const today = new Date();
     const months = [];
@@ -62,24 +58,32 @@ export default function CashFlowChart() {
       months.push({
         monthIndex: d.getMonth(),
         year: d.getFullYear(),
-        month: MONTH_NAMES[d.getMonth()],
+        month: `${MONTH_NAMES[d.getMonth()]} '${String(d.getFullYear()).slice(-2)}`,
         lent: 0,
         recovered: 0,
       });
     }
 
-    if (!allLoans || allLoans.length === 0) {
-      return months;
-    }
+    if (!allLoans?.length) return months;
 
     allLoans.forEach((loan) => {
-      const loanDate = loan.createdAt ? new Date(loan.createdAt) : loan.dueDate ? new Date(loan.dueDate) : today;
-      const mIdx = loanDate.getMonth();
-      const matchMonth = months.find((m) => m.monthIndex === mIdx);
-      if (matchMonth) {
-        matchMonth.lent += Number(loan.amount || 0);
-        if (loan.status === 'Repaid' || loan.statusType === 'repaid') {
-          matchMonth.recovered += Number(loan.amount || 0);
+      const amount = Number(loan.amount || 0);
+      const lentDate = loan.createdAt ? new Date(loan.createdAt) : loan.dueDate ? new Date(loan.dueDate) : today;
+      if (!Number.isNaN(lentDate.getTime())) {
+        const matchLent = months.find(
+          (m) => m.monthIndex === lentDate.getMonth() && m.year === lentDate.getFullYear()
+        );
+        if (matchLent) matchLent.lent += amount;
+      }
+
+      if (loan.status === 'Repaid' || loan.statusType === 'repaid') {
+        const repaidSource = loan.repaidAt || loan.paidAt || loan.createdAt || loan.dueDate;
+        const repaidDate = repaidSource ? new Date(repaidSource) : today;
+        if (!Number.isNaN(repaidDate.getTime())) {
+          const matchRepaid = months.find(
+            (m) => m.monthIndex === repaidDate.getMonth() && m.year === repaidDate.getFullYear()
+          );
+          if (matchRepaid) matchRepaid.recovered += amount;
         }
       }
     });
@@ -87,171 +91,133 @@ export default function CashFlowChart() {
     return months;
   }, [allLoans]);
 
-  const hasData = allLoans && allLoans.length > 0;
+  const hasData = Boolean(allLoans && allLoans.length > 0);
 
   return (
-    <div
+    <section
+      className="saas-card"
       style={{
-        backgroundColor: '#0e1424',
-        border: '1px solid rgba(255, 255, 255, 0.08)',
-        borderRadius: '16px',
-        padding: '20px 22px',
+        padding: '22px',
         display: 'flex',
         flexDirection: 'column',
         height: '100%',
         minHeight: '340px',
       }}
     >
-      {/* Header with Title + Legend dots + Menu */}
       <div
         style={{
           display: 'flex',
-          alignItems: 'center',
+          alignItems: 'flex-start',
           justifyContent: 'space-between',
-          marginBottom: '16px',
+          gap: '12px',
+          flexWrap: 'wrap',
+          marginBottom: '18px',
         }}
       >
-        <h3
-          style={{
-            fontSize: '1rem',
-            fontWeight: 700,
-            color: '#f8fafc',
-            margin: 0,
-            letterSpacing: '-0.01em',
-          }}
-        >
-          Cash Flow: Money Lent vs. Recovered
-        </h3>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-          {/* Legend */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '14px', fontSize: '0.8rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span
-                style={{
-                  width: '8px',
-                  height: '8px',
-                  borderRadius: '50%',
-                  backgroundColor: '#00D2FF',
-                  boxShadow: '0 0 8px rgba(0, 210, 255, 0.6)',
-                }}
-              />
-              <span style={{ color: '#94a3b8', fontWeight: 500 }}>Lent</span>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span
-                style={{
-                  width: '8px',
-                  height: '8px',
-                  borderRadius: '50%',
-                  backgroundColor: '#10B981',
-                  boxShadow: '0 0 8px rgba(16, 185, 129, 0.6)',
-                }}
-              />
-              <span style={{ color: '#94a3b8', fontWeight: 500 }}>Recovered</span>
-            </div>
-          </div>
-
-          <button
+        <div>
+          <h2
             style={{
-              background: 'transparent',
-              border: 'none',
-              color: '#64748b',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              padding: '2px',
+              fontSize: '1rem',
+              fontWeight: 600,
+              fontFamily: 'var(--font-display)',
+              color: 'var(--text-primary)',
+              margin: 0,
             }}
           >
-            <FiMoreVertical size={16} />
-          </button>
+            Cash Flow
+          </h2>
+          <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+            Money lent vs. recovered over the last 6 months
+          </p>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '16px', fontSize: '0.8rem' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: 'var(--text-secondary)' }}>
+            <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: 'var(--primary)' }} />
+            Lent
+          </span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: 'var(--text-secondary)' }}>
+            <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: 'var(--success)' }} />
+            Recovered
+          </span>
         </div>
       </div>
 
-      {/* Area Chart Container / Empty State */}
-      <div style={{ flex: 1, width: '100%', minHeight: '260px', position: 'relative' }}>
+      <div style={{ flex: 1, width: '100%', minHeight: '250px' }}>
         {!hasData ? (
           <div
             style={{
               height: '100%',
+              minHeight: '250px',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
               justifyContent: 'center',
               textAlign: 'center',
-              color: '#64748b',
               padding: '20px',
             }}
           >
             <div
               style={{
-                width: '48px',
-                height: '48px',
-                borderRadius: '50%',
-                backgroundColor: 'rgba(0, 210, 255, 0.08)',
-                color: '#00D2FF',
+                width: '44px',
+                height: '44px',
+                borderRadius: '12px',
+                backgroundColor: 'var(--primary-tint)',
+                color: 'var(--primary)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 marginBottom: '12px',
               }}
             >
-              <FiTrendingUp size={22} />
+              <FiTrendingUp size={20} />
             </div>
-            <div style={{ color: '#f1f5f9', fontWeight: 600, fontSize: '0.95rem', marginBottom: '4px' }}>
+            <div style={{ color: 'var(--text-primary)', fontWeight: 600, fontSize: '0.94rem', marginBottom: '4px' }}>
               No cash flow activity yet
             </div>
-            <div style={{ fontSize: '0.82rem', maxWidth: '320px', lineHeight: 1.5 }}>
-              Record your first lent amount using &ldquo;+ Add New Loan&rdquo; to start seeing cash flow trends.
-            </div>
+            <p style={{ color: 'var(--text-muted)', fontSize: '0.82rem', maxWidth: '300px' }}>
+              Add your first loan record to plot monthly lending and recovery trends.
+            </p>
           </div>
         ) : (
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+            <AreaChart data={chartData} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
               <defs>
                 <linearGradient id="lentGradient" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#00D2FF" stopOpacity={0.45} />
-                  <stop offset="95%" stopColor="#00D2FF" stopOpacity={0.0} />
+                  <stop offset="5%" stopColor="var(--primary)" stopOpacity={0.28} />
+                  <stop offset="95%" stopColor="var(--primary)" stopOpacity={0} />
                 </linearGradient>
                 <linearGradient id="recoveredGradient" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#10B981" stopOpacity={0.45} />
-                  <stop offset="95%" stopColor="#10B981" stopOpacity={0.0} />
+                  <stop offset="5%" stopColor="var(--success)" stopOpacity={0.28} />
+                  <stop offset="95%" stopColor="var(--success)" stopOpacity={0} />
                 </linearGradient>
               </defs>
-
-              <CartesianGrid
-                strokeDasharray="3 3"
-                stroke="rgba(255, 255, 255, 0.04)"
-                vertical={false}
-              />
-
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" vertical={false} />
               <XAxis
                 dataKey="month"
                 axisLine={false}
                 tickLine={false}
-                tick={{ fill: '#64748b', fontSize: 12 }}
+                tick={{ fill: 'var(--text-muted)', fontSize: 12 }}
               />
               <YAxis
                 axisLine={false}
                 tickLine={false}
-                tick={{ fill: '#64748b', fontSize: 11 }}
+                tick={{ fill: 'var(--text-muted)', fontSize: 11 }}
               />
-
               <Tooltip content={<CustomTooltip />} />
-
               <Area
                 type="monotone"
                 dataKey="lent"
-                stroke="#00D2FF"
-                strokeWidth={2.5}
+                stroke="var(--primary)"
+                strokeWidth={2}
                 fillOpacity={1}
                 fill="url(#lentGradient)"
               />
               <Area
                 type="monotone"
                 dataKey="recovered"
-                stroke="#10B981"
-                strokeWidth={2.5}
+                stroke="var(--success)"
+                strokeWidth={2}
                 fillOpacity={1}
                 fill="url(#recoveredGradient)"
               />
@@ -259,6 +225,6 @@ export default function CashFlowChart() {
           </ResponsiveContainer>
         )}
       </div>
-    </div>
+    </section>
   );
 }

@@ -1,310 +1,355 @@
+import { useEffect } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useUser } from '@clerk/clerk-react';
-import { 
-  FiGrid, 
-  FiUsers, 
-  FiBell, 
-  FiClock, 
-  FiPhoneCall, 
-  FiBarChart2, 
-  FiSettings, 
-  FiLogOut 
+import {
+  FiGrid,
+  FiUsers,
+  FiBell,
+  FiClock,
+  FiBarChart2,
+  FiSettings,
+  FiLogOut,
+  FiX,
 } from 'react-icons/fi';
 import { usePocketPromise } from '../../context/PocketPromiseContext';
 import { useSignOutHandler } from '../../hooks/useSignOutHandler';
 
 const NAV_ITEMS = [
-  { id: 'dashboard', label: 'Dashboard', icon: FiGrid },
-  { id: 'debtors', label: 'Debtors & Loans', icon: FiUsers },
-  { id: 'reminders', label: 'Automated Reminders', icon: FiBell },
-  { id: 'history', label: 'Transaction History', icon: FiClock },
-  { id: 'ai-calls', label: 'AI Call Logs', icon: FiPhoneCall },
-  { id: 'analytics', label: 'Analytics & Reports', icon: FiBarChart2 },
-  { id: 'settings', label: 'Settings', icon: FiSettings },
+  { id: 'dashboard', label: 'Overview', icon: FiGrid, path: '/dashboard' },
+  { id: 'debtors', label: 'Debtors & Loans', icon: FiUsers, path: '/dashboard' },
+  { id: 'reminders', label: 'Active Reminders', icon: FiBell, path: '/dashboard' },
+  { id: 'analytics', label: 'Analytics', icon: FiBarChart2, path: '/dashboard' },
+  { id: 'history', label: 'Transaction History', icon: FiClock, path: '/history' },
+  { id: 'settings', label: 'Settings', icon: FiSettings, path: '/settings' },
 ];
 
-export default function PocketPromiseSidebar({ mobileOpen, onCloseMobile }) {
+export default function PocketPromiseSidebar({
+  desktopOpen = true,
+  mobileOpen = false,
+  isDesktop = true,
+  onCloseSidebar,
+  onCloseMobile,
+}) {
   const { user } = useUser();
   const { handleSignOut, isSigningOut } = useSignOutHandler();
-  const { activeTab, setActiveTab } = usePocketPromise();
+  const { activeTab, setActiveTab, activeRemindersCount } = usePocketPromise();
+  const navigate = useNavigate();
+  const location = useLocation();
 
-  const handleNavClick = (id) => {
-    setActiveTab(id);
-    if (onCloseMobile) onCloseMobile();
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const handleKey = (e) => {
+      if (e.key === 'Escape') onCloseMobile?.();
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [mobileOpen, onCloseMobile]);
+
+  const isDashboardRoute = location.pathname === '/' || location.pathname === '/dashboard';
+
+  const isItemActive = (item) => {
+    if (item.path === '/history') return location.pathname === '/history';
+    if (item.path === '/settings') return location.pathname === '/settings';
+    return isDashboardRoute && activeTab === item.id;
+  };
+
+  const handleNavClick = (item) => {
+    if (item.path === '/dashboard') {
+      setActiveTab(item.id);
+      if (!isDashboardRoute) navigate('/dashboard');
+    } else {
+      navigate(item.path);
+    }
+    if (!isDesktop) {
+      onCloseMobile?.();
+    }
   };
 
   const displayName = user?.fullName || user?.firstName || 'User';
   const displayEmail = user?.primaryEmailAddress?.emailAddress || 'Personal Workspace';
   const avatarUrl = user?.imageUrl || null;
+  const isSidebarInteractive = isDesktop ? desktopOpen : mobileOpen;
 
   return (
     <>
-      {/* Mobile backdrop */}
-      {mobileOpen && (
+      {mobileOpen && !isDesktop && (
         <div
           onClick={onCloseMobile}
+          aria-hidden="true"
           style={{
             position: 'fixed',
             inset: 0,
-            backgroundColor: 'rgba(0, 0, 0, 0.7)',
+            backgroundColor: 'rgba(6, 8, 14, 0.65)',
             backdropFilter: 'blur(4px)',
-            zIndex: 90,
+            zIndex: 40,
           }}
-          className="lg:hidden"
         />
       )}
 
       <aside
+        id="primary-sidebar"
+        aria-label="Primary navigation"
+        inert={!isSidebarInteractive ? true : undefined}
         style={{
-          width: '260px',
-          backgroundColor: '#0c101c',
-          borderRight: '1px solid rgba(255, 255, 255, 0.07)',
-          display: 'flex',
-          flexDirection: 'column',
-          height: '100vh',
-          position: 'sticky',
-          top: 0,
-          zIndex: 95,
-          userSelect: 'none',
+          backgroundColor: 'var(--bg-subtle)',
+          borderColor: 'var(--border-subtle)',
         }}
-        className={`fixed lg:sticky top-0 transition-transform duration-300 ease-in-out ${
-          mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+        className={`fixed inset-y-0 left-0 z-50 flex h-dvh shrink-0 flex-col overflow-hidden transition-all duration-200 ease-out lg:sticky lg:top-0 ${
+          mobileOpen ? 'w-64 translate-x-0 border-r' : 'w-64 -translate-x-full border-r'
+        } ${
+          desktopOpen
+            ? 'lg:w-64 lg:translate-x-0 lg:border-r'
+            : 'lg:w-0 lg:translate-x-0 lg:border-r-0'
         }`}
       >
-        {/* Brand Logo Header */}
-        <div
-          style={{
-            padding: '24px 22px 20px 22px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '12px',
-          }}
-        >
+        <div className="flex h-full w-64 shrink-0 flex-col">
+          {/* Brand Header */}
           <div
             style={{
-              width: '36px',
-              height: '36px',
-              borderRadius: '10px',
-              background: 'linear-gradient(135deg, #00D2FF 0%, #0072FF 60%, #10B981 100%)',
+              padding: '20px 18px',
               display: 'flex',
               alignItems: 'center',
-              justifyContent: 'center',
-              boxShadow: '0 0 20px rgba(0, 210, 255, 0.35)',
+              justifyContent: 'space-between',
+              borderBottom: '1px solid var(--border-subtle)',
             }}
           >
-            {/* Stylized Ribbon / Spiral Vector */}
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-              <path
-                d="M12 2C6.477 2 2 6.477 2 12C2 17.523 6.477 22 12 22C17.523 22 22 17.523 22 12"
-                stroke="#FFFFFF"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-              />
-              <path
-                d="M16 8C14 6 10 6 8 8C6 10 6 14 8 16C10 18 14 18 16 16"
-                stroke="#00D2FF"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-              />
-            </svg>
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
-            <span
+            <button
+              type="button"
+              onClick={() => handleNavClick(NAV_ITEMS[0])}
               style={{
-                fontFamily: 'var(--font-display)',
-                fontWeight: 800,
-                fontSize: '1.25rem',
-                letterSpacing: '-0.02em',
-                color: '#ffffff',
-                lineHeight: 1.1,
+                display: 'flex',
+                alignItems: 'center',
+                gap: '10px',
+                background: 'transparent',
+                border: 'none',
+                padding: 0,
+                cursor: 'pointer',
+                textAlign: 'left',
               }}
             >
-              Pocket<span style={{ color: '#00D2FF' }}>Promise</span>
-            </span>
-          </div>
-        </div>
-
-        {/* Navigation Items */}
-        <nav
-          style={{
-            flex: 1,
-            padding: '16px 14px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '6px',
-            overflowY: 'auto',
-          }}
-        >
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const isActive = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                onClick={() => handleNavClick(item.id)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '14px',
-                  padding: '11px 14px',
-                  borderRadius: '10px',
-                  border: isActive ? '1px solid rgba(0, 210, 255, 0.25)' : '1px solid transparent',
-                  backgroundColor: isActive ? 'rgba(0, 210, 255, 0.08)' : 'transparent',
-                  color: isActive ? '#ffffff' : '#94a3b8',
-                  fontSize: '0.9rem',
-                  fontWeight: isActive ? 600 : 500,
-                  cursor: 'pointer',
-                  transition: 'all 0.18s ease',
-                  textAlign: 'left',
-                  width: '100%',
-                  position: 'relative',
-                }}
-                onMouseEnter={(e) => {
-                  if (!isActive) {
-                    e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.04)';
-                    e.currentTarget.style.color = '#e2e8f0';
-                  }
-                }}
-                onMouseLeave={(e) => {
-                  if (!isActive) {
-                    e.currentTarget.style.backgroundColor = 'transparent';
-                    e.currentTarget.style.color = '#94a3b8';
-                  }
-                }}
-              >
-                {/* Active indicator bar */}
-                {isActive && (
-                  <div
-                    style={{
-                      position: 'absolute',
-                      left: '0px',
-                      top: '20%',
-                      bottom: '20%',
-                      width: '3px',
-                      borderRadius: '0 4px 4px 0',
-                      backgroundColor: '#00D2FF',
-                      boxShadow: '0 0 10px #00D2FF',
-                    }}
-                  />
-                )}
-                <Icon
-                  size={18}
-                  style={{
-                    color: isActive ? '#00D2FF' : '#64748b',
-                    transition: 'color 0.18s ease',
-                    flexShrink: 0,
-                  }}
-                />
-                <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {item.label}
-                </span>
-              </button>
-            );
-          })}
-        </nav>
-
-        {/* Bottom User Profile Section */}
-        <div
-          style={{
-            padding: '16px',
-            borderTop: '1px solid rgba(255, 255, 255, 0.07)',
-            backgroundColor: 'rgba(12, 16, 28, 0.8)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '10px',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
-            {avatarUrl ? (
-              <img
-                src={avatarUrl}
-                alt={displayName}
-                style={{
-                  width: '38px',
-                  height: '38px',
-                  borderRadius: '50%',
-                  objectFit: 'cover',
-                  border: '2px solid rgba(0, 210, 255, 0.3)',
-                  flexShrink: 0,
-                }}
-              />
-            ) : (
               <div
                 style={{
-                  width: '38px',
-                  height: '38px',
-                  borderRadius: '50%',
-                  background: 'linear-gradient(135deg, #00D2FF 0%, #0072FF 100%)',
+                  width: '32px',
+                  height: '32px',
+                  borderRadius: '10px',
+                  backgroundColor: 'var(--primary)',
+                  color: 'var(--text-inverse)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  fontSize: '0.9rem',
+                  fontFamily: 'var(--font-display)',
                   fontWeight: 700,
-                  color: '#ffffff',
-                  border: '2px solid rgba(0, 210, 255, 0.3)',
-                  flexShrink: 0,
+                  fontSize: '0.95rem',
+                  boxShadow: 'var(--shadow-soft)',
                 }}
               >
-                {displayName.charAt(0).toUpperCase()}
+                P
               </div>
-            )}
-            <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-              <span
-                style={{
-                  fontSize: '0.88rem',
-                  fontWeight: 600,
-                  color: '#ffffff',
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                }}
-              >
-                {displayName}
-              </span>
-              <span
-                style={{
-                  fontSize: '0.74rem',
-                  color: '#64748b',
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                }}
-              >
-                {displayEmail}
-              </span>
-            </div>
+              <div>
+                <div
+                  style={{
+                    fontFamily: 'var(--font-display)',
+                    fontWeight: 700,
+                    fontSize: '1.05rem',
+                    letterSpacing: '-0.02em',
+                    color: 'var(--text-primary)',
+                    lineHeight: 1.15,
+                  }}
+                >
+                  PocketPromise
+                </div>
+                <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 500 }}>
+                  Repayment Ledger
+                </div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={onCloseSidebar}
+              aria-label="Close navigation menu"
+              title="Close sidebar"
+              className="saas-btn saas-btn-ghost"
+              style={{ minHeight: '32px', padding: '6px' }}
+            >
+              <FiX size={18} />
+            </button>
           </div>
 
-          <button
-            type="button"
-            onClick={handleSignOut}
-            disabled={isSigningOut}
-            title={isSigningOut ? 'Signing out...' : 'Log Out'}
-            aria-label="Log Out"
+          {/* Navigation Links */}
+          <nav
             style={{
-              background: 'transparent',
-              border: 'none',
-              color: '#64748b',
-              cursor: isSigningOut ? 'wait' : 'pointer',
-              opacity: isSigningOut ? 0.5 : 1,
-              padding: '6px',
-              borderRadius: '6px',
+              flex: 1,
+              padding: '16px 12px',
               display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              transition: 'all 0.18s ease',
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.color = '#f43f5e';
-              e.currentTarget.style.backgroundColor = 'rgba(244, 63, 94, 0.1)';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.color = '#64748b';
-              e.currentTarget.style.backgroundColor = 'transparent';
+              flexDirection: 'column',
+              gap: '4px',
+              overflowY: 'auto',
             }}
           >
-            <FiLogOut size={16} />
-          </button>
+            <div
+              style={{
+                fontSize: '0.6875rem',
+                fontWeight: 600,
+                color: 'var(--text-muted)',
+                letterSpacing: '0.06em',
+                textTransform: 'uppercase',
+                padding: '4px 10px 8px',
+              }}
+            >
+              Workspace
+            </div>
+
+            {NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const active = isItemActive(item);
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-current={active ? 'page' : undefined}
+                  onClick={() => handleNavClick(item)}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '10px',
+                    padding: '9px 12px',
+                    borderRadius: '10px',
+                    border: active ? '1px solid var(--primary-border)' : '1px solid transparent',
+                    backgroundColor: active ? 'var(--primary-tint)' : 'transparent',
+                    color: active ? 'var(--text-primary)' : 'var(--text-secondary)',
+                    fontSize: '0.875rem',
+                    fontWeight: active ? 600 : 500,
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                    width: '100%',
+                    transition: 'background-color 160ms ease, color 160ms ease, border-color 160ms ease',
+                  }}
+                >
+                  <span style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                    <Icon
+                      size={17}
+                      style={{
+                        color: active ? 'var(--primary)' : 'var(--text-muted)',
+                        flexShrink: 0,
+                      }}
+                    />
+                    <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {item.label}
+                    </span>
+                  </span>
+
+                  {item.id === 'reminders' && activeRemindersCount > 0 && (
+                    <span
+                      className="tabular-nums"
+                      style={{
+                        fontSize: '0.72rem',
+                        fontWeight: 600,
+                        padding: '1px 7px',
+                        borderRadius: '9999px',
+                        backgroundColor: active ? 'var(--primary)' : 'var(--bg-elevated)',
+                        color: active ? 'var(--text-inverse)' : 'var(--text-secondary)',
+                        border: active ? 'none' : '1px solid var(--border-subtle)',
+                      }}
+                    >
+                      {activeRemindersCount}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* User Footer + Logout */}
+          <div
+            style={{
+              padding: '14px 12px',
+              borderTop: '1px solid var(--border-subtle)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '8px',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+              {avatarUrl ? (
+                <img
+                  src={avatarUrl}
+                  alt={displayName}
+                  style={{
+                    width: '34px',
+                    height: '34px',
+                    borderRadius: '50%',
+                    objectFit: 'cover',
+                    border: '1px solid var(--border-strong)',
+                    flexShrink: 0,
+                  }}
+                />
+              ) : (
+                <div
+                  style={{
+                    width: '34px',
+                    height: '34px',
+                    borderRadius: '50%',
+                    backgroundColor: 'var(--primary-tint)',
+                    color: 'var(--primary)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontSize: '0.85rem',
+                    fontWeight: 600,
+                    flexShrink: 0,
+                  }}
+                >
+                  {displayName.charAt(0).toUpperCase()}
+                </div>
+              )}
+
+              <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+                <span
+                  style={{
+                    fontSize: '0.84rem',
+                    fontWeight: 600,
+                    color: 'var(--text-primary)',
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                  }}
+                >
+                  {displayName}
+                </span>
+                <span
+                  style={{
+                    fontSize: '0.72rem',
+                    color: 'var(--text-muted)',
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                  }}
+                >
+                  {displayEmail}
+                </span>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleSignOut}
+              disabled={isSigningOut}
+              title={isSigningOut ? 'Signing out...' : 'Log Out'}
+              aria-label="Log Out"
+              className="saas-btn saas-btn-ghost"
+              style={{
+                minHeight: '34px',
+                padding: '7px',
+                color: 'var(--text-muted)',
+                flexShrink: 0,
+              }}
+            >
+              <FiLogOut size={16} />
+            </button>
+          </div>
         </div>
       </aside>
     </>

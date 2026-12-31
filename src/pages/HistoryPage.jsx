@@ -1,174 +1,246 @@
-import { motion } from 'framer-motion';
 import dayjs from 'dayjs';
+import { FiCheckCircle, FiCalendar, FiClock, FiInbox, FiImage } from 'react-icons/fi';
 import { useLoans } from '../hooks/useLoans';
-import { FiCheckCircle, FiCalendar, FiClock, FiInbox } from 'react-icons/fi';
+import { usePocketPromise } from '../context/PocketPromiseContext';
 
 export default function HistoryPage() {
-  const { paidLoans, loading } = useLoans();
+  const { paidLoans } = useLoans();
+  const { searchQuery, openLightbox, setIsAddModalOpen } = usePocketPromise();
+
+  const filteredPaid = paidLoans.filter((loan) => {
+    if (!searchQuery.trim()) return true;
+    const q = searchQuery.toLowerCase();
+    const name = (loan.borrowerName || loan.debtor || '').toLowerCase();
+    return name.includes(q) || String(loan.amount || '').includes(q);
+  });
+
+  const totalRecovered = filteredPaid.reduce((sum, l) => sum + Number(l.amount || 0), 0);
 
   return (
-    <div className="page-container">
-      <motion.div
-        initial={{ opacity: 0, y: -10 }}
-        animate={{ opacity: 1, y: 0 }}
-        style={{ marginBottom: '24px' }}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      {/* Summary Strip */}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+          gap: '16px',
+        }}
       >
-        <h1
-          style={{
-            fontSize: '1.4rem',
-            fontWeight: 800,
-            fontFamily: 'var(--font-display)',
-          }}
-        >
-          Payment <span className="gradient-text-accent">History</span>
-        </h1>
-        <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-          {paidLoans.length} completed transaction{paidLoans.length !== 1 ? 's' : ''}
-        </p>
-      </motion.div>
+        <div className="saas-card" style={{ padding: '20px', display: 'flex', alignItems: 'center', gap: '14px' }}>
+          <div
+            style={{
+              width: '40px',
+              height: '40px',
+              borderRadius: '12px',
+              backgroundColor: 'var(--success-tint)',
+              color: 'var(--success)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+            }}
+          >
+            <FiCheckCircle size={20} />
+          </div>
+          <div>
+            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Total Recovered</div>
+            <div
+              className="tabular-nums"
+              style={{
+                fontSize: '1.45rem',
+                fontWeight: 700,
+                fontFamily: 'var(--font-display)',
+                color: 'var(--text-primary)',
+              }}
+            >
+              ₹{totalRecovered.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </div>
+          </div>
+        </div>
 
-      {/* Summary Card */}
-      {paidLoans.length > 0 && (
-        <motion.div
-          className="glass-card"
-          style={{ padding: '20px', marginBottom: '20px' }}
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.1 }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <div className="saas-card" style={{ padding: '20px', display: 'flex', alignItems: 'center', gap: '14px' }}>
+          <div
+            style={{
+              width: '40px',
+              height: '40px',
+              borderRadius: '12px',
+              backgroundColor: 'var(--primary-tint)',
+              color: 'var(--primary)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+            }}
+          >
+            <FiClock size={20} />
+          </div>
+          <div>
+            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Settled Transactions</div>
+            <div
+              className="tabular-nums"
+              style={{
+                fontSize: '1.45rem',
+                fontWeight: 700,
+                fontFamily: 'var(--font-display)',
+                color: 'var(--text-primary)',
+              }}
+            >
+              {filteredPaid.length}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Settled Records */}
+      <section className="saas-card" style={{ padding: '20px 22px' }}>
+        <div style={{ marginBottom: '16px' }}>
+          <h2
+            style={{
+              fontSize: '1rem',
+              fontWeight: 600,
+              fontFamily: 'var(--font-display)',
+              color: 'var(--text-primary)',
+              margin: 0,
+            }}
+          >
+            Completed Repayments
+          </h2>
+          <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+            Archive of loans marked as repaid
+          </p>
+        </div>
+
+        {filteredPaid.length === 0 ? (
+          <div style={{ padding: '44px 20px', textAlign: 'center' }}>
             <div
               style={{
                 width: '44px',
                 height: '44px',
-                borderRadius: '50%',
-                background: 'var(--gradient-accent)',
-                display: 'flex',
+                borderRadius: '12px',
+                backgroundColor: 'var(--bg-inset)',
+                color: 'var(--text-muted)',
+                display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
+                marginBottom: '12px',
               }}
             >
-              <FiCheckCircle size={22} color="white" />
+              <FiInbox size={20} />
             </div>
-            <div>
-              <div
-                style={{
-                  fontSize: '1.4rem',
-                  fontWeight: 800,
-                  fontFamily: 'var(--font-display)',
-                }}
-                className="gradient-text-accent"
-              >
-                ₹{paidLoans.reduce((s, l) => s + l.amount, 0).toLocaleString('en-IN')}
-              </div>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                Total recovered
-              </div>
+            <div style={{ fontSize: '0.95rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px' }}>
+              No settled repayments yet
             </div>
+            <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginBottom: '16px' }}>
+              Loans marked as Repaid from the dashboard appear here automatically.
+            </p>
+            <button
+              type="button"
+              onClick={() => setIsAddModalOpen(true)}
+              className="saas-btn saas-btn-secondary"
+            >
+              Record a New Loan
+            </button>
           </div>
-        </motion.div>
-      )}
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            {filteredPaid.map((loan) => {
+              const name = loan.debtor || loan.borrowerName || 'Borrower';
+              const settledDate = loan.repaidAt || loan.paidAt;
+              const promisedDate = loan.dueDate || loan.promiseDate;
+              const remindersSent = loan.remindersCount ?? loan.reminderCount ?? 0;
 
-      {/* List */}
-      {paidLoans.length === 0 ? (
-        <motion.div
-          className="glass-card"
-          style={{
-            padding: '48px 20px',
-            textAlign: 'center',
-            color: 'var(--text-muted)',
-          }}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-        >
-          <FiInbox size={40} style={{ marginBottom: '12px', opacity: 0.5 }} />
-          <p style={{ fontSize: '0.95rem' }}>No completed payments yet</p>
-          <p style={{ fontSize: '0.8rem', marginTop: '4px' }}>
-            Paid loans will appear here
-          </p>
-        </motion.div>
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          {paidLoans.map((loan, i) => {
-            const paidAt = loan.paidAt?.toDate
-              ? loan.paidAt.toDate()
-              : loan.paidAt
-              ? new Date(loan.paidAt)
-              : null;
-
-            return (
-              <motion.div
-                key={loan.id}
-                className="glass-card"
-                style={{
-                  padding: '16px',
-                  borderLeft: '3px solid var(--color-accent-500)',
-                }}
-                initial={{ opacity: 0, x: -15 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: i * 0.06 }}
-              >
+              return (
                 <div
+                  key={loan.id}
+                  className="saas-inset"
                   style={{
+                    padding: '14px 16px',
                     display: 'flex',
-                    justifyContent: 'space-between',
                     alignItems: 'center',
-                    marginBottom: '8px',
+                    justifyContent: 'space-between',
+                    gap: '14px',
+                    flexWrap: 'wrap',
                   }}
                 >
-                  <h3
-                    style={{
-                      fontWeight: 700,
-                      fontFamily: 'var(--font-display)',
-                      fontSize: '1rem',
-                    }}
-                  >
-                    {loan.borrowerName}
-                  </h3>
-                  <span className="badge badge-paid">PAID</span>
-                </div>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: '0.94rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                        {name}
+                      </span>
+                      <span
+                        style={{
+                          backgroundColor: 'var(--success-tint)',
+                          color: 'var(--success)',
+                          border: '1px solid var(--success-border)',
+                          borderRadius: '9999px',
+                          padding: '2px 9px',
+                          fontSize: '0.72rem',
+                          fontWeight: 600,
+                        }}
+                      >
+                        Repaid
+                      </span>
+                    </div>
 
-                <div
-                  style={{
-                    fontSize: '1.2rem',
-                    fontWeight: 800,
-                    fontFamily: 'var(--font-display)',
-                    marginBottom: '8px',
-                  }}
-                  className="gradient-text-accent"
-                >
-                  ₹{loan.amount.toLocaleString('en-IN')}
-                </div>
-
-                <div
-                  style={{
-                    display: 'flex',
-                    gap: '16px',
-                    fontSize: '0.75rem',
-                    color: 'var(--text-muted)',
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <FiCalendar size={11} />
-                    Promise: {dayjs(loan.promiseDate?.toDate ? loan.promiseDate.toDate() : loan.promiseDate).format('DD MMM YY')}
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '14px',
+                        flexWrap: 'wrap',
+                        marginTop: '6px',
+                        fontSize: '0.78rem',
+                        color: 'var(--text-muted)',
+                      }}
+                    >
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                        <FiCalendar size={12} />
+                        Promised: {promisedDate ? dayjs(promisedDate).format('DD MMM YYYY') : 'Not set'}
+                      </span>
+                      {settledDate && (
+                        <span>
+                          Settled: {dayjs(settledDate).format('DD MMM YYYY')}
+                        </span>
+                      )}
+                      {remindersSent > 0 && (
+                        <span>
+                          {remindersSent} reminder{remindersSent === 1 ? '' : 's'} logged
+                        </span>
+                      )}
+                    </div>
                   </div>
-                  {paidAt && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                      <FiClock size={11} />
-                      Paid: {dayjs(paidAt).format('DD MMM YY')}
-                    </div>
-                  )}
-                  {loan.reminderCount > 0 && (
-                    <div>
-                      {loan.reminderCount} reminder{loan.reminderCount > 1 ? 's' : ''}
-                    </div>
-                  )}
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    {loan.imageUrls && loan.imageUrls.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => openLightbox(loan.imageUrls, `${name}'s Proof Documents`)}
+                        className="saas-btn saas-btn-secondary"
+                        style={{ minHeight: '32px', padding: '5px 10px', fontSize: '0.78rem' }}
+                      >
+                        <FiImage size={13} />
+                        Proof ({loan.imageUrls.length})
+                      </button>
+                    )}
+
+                    <span
+                      className="tabular-nums"
+                      style={{
+                        fontSize: '1.05rem',
+                        fontWeight: 700,
+                        fontFamily: 'var(--font-display)',
+                        color: 'var(--success)',
+                      }}
+                    >
+                      ₹{Number(loan.amount || 0).toLocaleString('en-IN')}
+                    </span>
+                  </div>
                 </div>
-              </motion.div>
-            );
-          })}
-        </div>
-      )}
+              );
+            })}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

@@ -1,104 +1,81 @@
-import { motion, AnimatePresence } from 'framer-motion';
-import { FiAlertCircle, FiCheck, FiX } from 'react-icons/fi';
+import { FiAlertTriangle } from 'react-icons/fi';
+import NativeDialog from './NativeDialog';
 
-export default function ConfirmDialog({ isOpen, onConfirm, onCancel, title, message }) {
+/**
+ * Confirmation dialog for destructive or high-impact actions using native <dialog>.
+ */
+export default function ConfirmDialog({
+  isOpen,
+  title = 'Confirm action',
+  message,
+  confirmLabel = 'Confirm',
+  cancelLabel = 'Cancel',
+  variant = 'danger',
+  onConfirm,
+  onCancel,
+}) {
   return (
-    <AnimatePresence>
-      {isOpen && (
-        <>
-          <motion.div
-            onClick={onCancel}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+    <NativeDialog
+      isOpen={isOpen}
+      onClose={onCancel}
+      labelledBy="confirm-dialog-title"
+      maxWidth="420px"
+    >
+      <div style={{ padding: '24px' }}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: '14px', marginBottom: '20px' }}>
+          <div
             style={{
-              position: 'fixed',
-              inset: 0,
-              background: 'rgba(0, 0, 0, 0.7)',
-              backdropFilter: 'blur(4px)',
-              zIndex: 2000,
-            }}
-          />
-
-          <motion.div
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.9 }}
-            transition={{ type: 'spring', damping: 20, stiffness: 300 }}
-            style={{
-              position: 'fixed',
-              top: '50%',
-              left: '50%',
-              transform: 'translate(-50%, -50%)',
-              width: 'min(90vw, 380px)',
-              background: '#1a1a3e',
-              border: '1px solid var(--surface-glass-border)',
-              borderRadius: 'var(--radius-xl)',
-              padding: '28px',
-              zIndex: 2001,
-              textAlign: 'center',
+              width: '40px',
+              height: '40px',
+              borderRadius: 'var(--radius-md)',
+              backgroundColor: variant === 'danger' ? 'var(--danger-tint)' : 'var(--primary-tint)',
+              color: variant === 'danger' ? 'var(--danger)' : 'var(--primary)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
             }}
           >
-            <div
-              style={{
-                width: '56px',
-                height: '56px',
-                borderRadius: '50%',
-                background: 'rgba(16, 185, 129, 0.15)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                margin: '0 auto 16px',
-              }}
-            >
-              <FiAlertCircle size={28} color="var(--color-accent-400)" />
-            </div>
+            <FiAlertTriangle size={20} />
+          </div>
 
-            <h3
+          <div style={{ minWidth: 0 }}>
+            <h1
+              id="confirm-dialog-title"
               style={{
-                fontSize: '1.15rem',
-                fontWeight: 700,
+                fontSize: '1.05rem',
+                fontWeight: 600,
                 fontFamily: 'var(--font-display)',
-                marginBottom: '8px',
+                color: 'var(--text-primary)',
+                marginBottom: '6px',
               }}
             >
-              {title || 'Confirm Payment'}
-            </h3>
-
-            <p
-              style={{
-                fontSize: '0.9rem',
-                color: 'var(--text-secondary)',
-                marginBottom: '24px',
-                lineHeight: 1.5,
-              }}
-            >
-              {message || 'Are you sure the money has been received? This will stop all reminders.'}
+              {title}
+            </h1>
+            <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+              {message}
             </p>
+          </div>
+        </div>
 
-            <div style={{ display: 'flex', gap: '10px' }}>
-              <motion.button
-                className="btn btn-ghost"
-                onClick={onCancel}
-                whileTap={{ scale: 0.97 }}
-                style={{ flex: 1 }}
-              >
-                <FiX size={16} />
-                Cancel
-              </motion.button>
-              <motion.button
-                className="btn btn-accent"
-                onClick={onConfirm}
-                whileTap={{ scale: 0.97 }}
-                style={{ flex: 1 }}
-              >
-                <FiCheck size={16} />
-                Yes, Received
-              </motion.button>
-            </div>
-          </motion.div>
-        </>
-      )}
-    </AnimatePresence>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            autoFocus
+            onClick={onCancel}
+            className="saas-btn saas-btn-secondary"
+          >
+            {cancelLabel}
+          </button>
+          <button
+            type="button"
+            onClick={onConfirm}
+            className={variant === 'danger' ? 'saas-btn saas-btn-danger' : 'saas-btn saas-btn-primary'}
+          >
+            {confirmLabel}
+          </button>
+        </div>
+      </div>
+    </NativeDialog>
   );
 }
