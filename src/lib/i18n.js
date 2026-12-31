@@ -156,7 +156,9 @@ export const TRANSLATIONS = {
 
     // Interactive Cards, Detail Modal & Actions
     'action.exportCsv': 'Export CSV',
+    'action.exportPdf': 'Export PDF',
     'action.exported': 'Exported {count} record(s) to CSV',
+    'action.pdfReady': 'PDF print dialog opened ({count} record(s))',
     'action.clearFilter': 'Clear filter',
     'action.viewArchive': 'Archive →',
     'action.reopen': 'Reopen',
@@ -183,8 +185,9 @@ export const TRANSLATIONS = {
     'history.sortNewest': 'Sorted: Newest',
     'history.sortAmount': 'Sorted: Highest ₹',
     'settings.emailjsSetupHint': 'Add VITE_EMAILJS_SERVICE_ID, VITE_EMAILJS_TEMPLATE_ID, and VITE_EMAILJS_PUBLIC_KEY in .env (or Netlify env vars) and rebuild to enable direct browser emails.',
-    'receive.btn': 'Received Money',
-    'receive.rowBtn': 'Received',
+    'receive.btn': 'Get Money',
+    'receive.rowBtn': 'Get Money',
+    'receive.alreadyRepaid': 'This loan is already marked Repaid. Reopen it if you want to adjust or log partial payments.',
     'receive.title': 'Record Received Money',
     'receive.desc': 'Log a full or partial repayment received from a borrower.',
     'receive.selectLoan': 'Select Active Loan',
@@ -352,7 +355,9 @@ export const TRANSLATIONS = {
 
     // Interactive Cards, Detail Modal & Actions
     'action.exportCsv': 'CSV डाउनलोड',
+    'action.exportPdf': 'PDF डाउनलोड',
     'action.exported': '{count} रिकॉर्ड CSV में डाउनलोड हुए',
+    'action.pdfReady': 'PDF सेव/प्रिंट डायलॉग खोला गया ({count} रिकॉर्ड)',
     'action.clearFilter': 'फ़िल्टर हटाएं',
     'action.viewArchive': 'इतिहास →',
     'action.reopen': 'फिर से सक्रिय करें',
@@ -380,7 +385,8 @@ export const TRANSLATIONS = {
     'history.sortAmount': 'क्रम: उच्चतम ₹',
     'settings.emailjsSetupHint': 'सीधे ब्राउज़र ईमेल के लिए .env (या Netlify) में VITE_EMAILJS_SERVICE_ID, VITE_EMAILJS_TEMPLATE_ID और VITE_EMAILJS_PUBLIC_KEY जोड़ें।',
     'receive.btn': 'पैसे मिले',
-    'receive.rowBtn': 'मिला',
+    'receive.rowBtn': 'पैसे मिले',
+    'receive.alreadyRepaid': 'यह ऋण पहले से चुकता चिह्नित है। भुगतान समायोजित करने के लिए इसे फिर से सक्रिय करें।',
     'receive.title': 'मिले हुए पैसे दर्ज करें',
     'receive.desc': 'उधारकर्ता से प्राप्त पूरा या आंशिक भुगतान दर्ज करें।',
     'receive.selectLoan': 'सक्रिय ऋण चुनें',
@@ -548,7 +554,9 @@ export const TRANSLATIONS = {
 
     // Interactive Cards, Detail Modal & Actions
     'action.exportCsv': 'CSV डाउनलोड',
+    'action.exportPdf': 'PDF डाउनलोड',
     'action.exported': '{count} नोंदी CSV मध्ये डाउनलोड झाल्या',
+    'action.pdfReady': 'PDF सेव्ह/प्रिंट डायलॉग उघडला ({count} नोंदी)',
     'action.clearFilter': 'फिल्टर काढा',
     'action.viewArchive': 'इतिहास →',
     'action.reopen': 'पुन्हा सक्रिय करा',
@@ -576,7 +584,8 @@ export const TRANSLATIONS = {
     'history.sortAmount': 'क्रम: सर्वाधिक ₹',
     'settings.emailjsSetupHint': 'थेट ब्राउझर ईमेलसाठी .env (किंवा Netlify) मध्ये VITE_EMAILJS_SERVICE_ID, VITE_EMAILJS_TEMPLATE_ID आणि VITE_EMAILJS_PUBLIC_KEY जोडा.',
     'receive.btn': 'पैसे मिळाले',
-    'receive.rowBtn': 'मिळाले',
+    'receive.rowBtn': 'पैसे मिळाले',
+    'receive.alreadyRepaid': 'हे कर्ज आधीच परतफेड पूर्ण झाले आहे. बदल करण्यासाठी पुन्हा सक्रिय करा.',
     'receive.title': 'मिळालेले पैसे नोंदवा',
     'receive.desc': 'कर्जदाराकडून मिळालेली पूर्ण किंवा अंशतः रक्कम नोंदवा.',
     'receive.selectLoan': 'सक्रिय कर्ज निवडा',

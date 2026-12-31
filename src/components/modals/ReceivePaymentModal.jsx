@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { FiX, FiArrowDownLeft } from 'react-icons/fi';
+import { FiX, FiArrowDownLeft, FiRotateCcw } from 'react-icons/fi';
 import toast from 'react-hot-toast';
 import { usePocketPromise } from '../../context/PocketPromiseContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -12,6 +12,7 @@ export default function ReceivePaymentModal() {
     receivingLoan,
     closeReceiveModal,
     recordPayment,
+    reopenLoan,
   } = usePocketPromise();
   const { t } = useLanguage();
 
@@ -23,6 +24,9 @@ export default function ReceivePaymentModal() {
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
   const [isSaving, setIsSaving] = useState(false);
+
+  const isTargetAlreadyRepaid =
+    receivingLoan && (receivingLoan.status === 'Repaid' || receivingLoan.statusType === 'repaid');
 
   useEffect(() => {
     if (!isReceiveModalOpen) return;
@@ -132,7 +136,36 @@ export default function ReceivePaymentModal() {
         </button>
       </div>
 
-      {activeLoans.length === 0 ? (
+      {isTargetAlreadyRepaid ? (
+        <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <div className="saas-inset" style={{ padding: '14px 16px' }}>
+            <div style={{ fontWeight: 600, fontSize: '0.95rem', marginBottom: '4px' }}>
+              {receivingLoan.debtor} · ₹{Number(receivingLoan.amount || 0).toLocaleString('en-IN')}
+            </div>
+            <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', lineHeight: 1.5, margin: 0 }}>
+              {t('receive.alreadyRepaid')}
+            </p>
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', flexWrap: 'wrap' }}>
+            <button type="button" onClick={closeReceiveModal} className="saas-btn saas-btn-secondary">
+              {t('modal.cancel')}
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                await reopenLoan(receivingLoan.id);
+                setSelectedId(receivingLoan.id);
+                setAmount(String(Number(receivingLoan.amount || 0)));
+                toast.success(t('action.reopened'));
+              }}
+              className="saas-btn saas-btn-primary"
+            >
+              <FiRotateCcw size={14} />
+              {t('action.reopen')}
+            </button>
+          </div>
+        </div>
+      ) : activeLoans.length === 0 ? (
         <div style={{ padding: '28px 24px', textAlign: 'center' }}>
           <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', marginBottom: '16px' }}>
             {t('receive.noActiveLoans')}
@@ -257,4 +290,3 @@ export default function ReceivePaymentModal() {
     </NativeDialog>
   );
 }
-

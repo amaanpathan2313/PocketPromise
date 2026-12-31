@@ -11,11 +11,12 @@ import {
   FiArrowUp,
   FiArrowDown,
   FiArrowDownLeft,
+  FiFileText,
 } from 'react-icons/fi';
 import toast from 'react-hot-toast';
 import { usePocketPromise } from '../../context/PocketPromiseContext';
 import { useLanguage } from '../../context/LanguageContext';
-import { exportLoansToCsv } from '../../lib/exportCsv';
+import { exportLoansToCsv, exportLoansToPdf } from '../../lib/exportCsv';
 import ConfirmDialog from '../ui/ConfirmDialog';
 
 const FILTER_OPTIONS = [
@@ -177,6 +178,12 @@ export default function DebtsTable() {
     }
   };
 
+  const handleExportPdf = () => {
+    if (exportLoansToPdf(sortedLoans, t('table.title'))) {
+      toast.success(t('action.pdfReady', { count: sortedLoans.length }));
+    }
+  };
+
   const hasFilters = statusFilter !== 'all' || Boolean(overdueBucketFilter) || Boolean(searchQuery.trim());
 
   return (
@@ -271,15 +278,27 @@ export default function DebtsTable() {
           </button>
 
           {sortedLoans.length > 0 && (
-            <button
-              type="button"
-              onClick={handleExport}
-              className="saas-btn saas-btn-secondary"
-              style={{ minHeight: '32px', padding: '4px 10px', fontSize: '0.78rem' }}
-            >
-              <FiDownload size={13} />
-              <span>{t('action.exportCsv')}</span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={handleExport}
+                className="saas-btn saas-btn-secondary"
+                style={{ minHeight: '32px', padding: '4px 10px', fontSize: '0.78rem' }}
+              >
+                <FiDownload size={13} />
+                <span>{t('action.exportCsv')}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleExportPdf}
+                className="saas-btn saas-btn-secondary"
+                style={{ minHeight: '32px', padding: '4px 10px', fontSize: '0.78rem' }}
+              >
+                <FiFileText size={13} />
+                <span>{t('action.exportPdf')}</span>
+              </button>
+            </>
           )}
         </div>
       </div>
@@ -527,42 +546,40 @@ export default function DebtsTable() {
                           <span>{t('table.btn.email')}</span>
                         </button>
 
-                        {!isRepaid && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => openReceiveModal(loan)}
-                              title={t('receive.title')}
-                              className="saas-btn saas-btn-secondary"
-                              style={{
-                                minHeight: '32px',
-                                padding: '5px 10px',
-                                fontSize: '0.78rem',
-                                color: 'var(--success)',
-                                borderColor: 'var(--success-border)',
-                              }}
-                            >
-                              <FiArrowDownLeft size={13} />
-                              <span>{t('receive.rowBtn')}</span>
-                            </button>
+                        <button
+                          type="button"
+                          onClick={() => openReceiveModal(loan)}
+                          title={t('receive.title')}
+                          className="saas-btn saas-btn-secondary"
+                          style={{
+                            minHeight: '32px',
+                            padding: '5px 10px',
+                            fontSize: '0.78rem',
+                            color: 'var(--success)',
+                            borderColor: 'var(--success-border)',
+                          }}
+                        >
+                          <FiArrowDownLeft size={13} />
+                          <span>{t('receive.rowBtn')}</span>
+                        </button>
 
-                            <button
-                              type="button"
-                              onClick={() => handleMarkRepaid(loan)}
-                              title="Mark Debt as Repaid"
-                              className="saas-btn saas-btn-secondary"
-                              style={{
-                                minHeight: '32px',
-                                padding: '5px 10px',
-                                fontSize: '0.78rem',
-                                color: 'var(--success)',
-                                borderColor: 'var(--success-border)',
-                              }}
-                            >
-                              <FiCheckCircle size={13} />
-                              <span>{t('table.btn.repaid')}</span>
-                            </button>
-                          </>
+                        {!isRepaid && (
+                          <button
+                            type="button"
+                            onClick={() => handleMarkRepaid(loan)}
+                            title="Mark Debt as Repaid"
+                            className="saas-btn saas-btn-secondary"
+                            style={{
+                              minHeight: '32px',
+                              padding: '5px 10px',
+                              fontSize: '0.78rem',
+                              color: 'var(--success)',
+                              borderColor: 'var(--success-border)',
+                            }}
+                          >
+                            <FiCheckCircle size={13} />
+                            <span>{t('table.btn.repaid')}</span>
+                          </button>
                         )}
 
                         <button

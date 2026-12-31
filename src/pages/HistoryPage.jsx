@@ -1,11 +1,11 @@
 import { useState, useMemo } from 'react';
 import dayjs from 'dayjs';
-import { FiCheckCircle, FiCalendar, FiClock, FiInbox, FiImage, FiRotateCcw, FiTrash2, FiDownload } from 'react-icons/fi';
+import { FiCheckCircle, FiCalendar, FiClock, FiInbox, FiImage, FiRotateCcw, FiTrash2, FiDownload, FiFileText } from 'react-icons/fi';
 import toast from 'react-hot-toast';
 import { useLoans } from '../hooks/useLoans';
 import { usePocketPromise } from '../context/PocketPromiseContext';
 import { useLanguage } from '../context/LanguageContext';
-import { exportLoansToCsv } from '../lib/exportCsv';
+import { exportLoansToCsv, exportLoansToPdf } from '../lib/exportCsv';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 
 export default function HistoryPage() {
@@ -42,6 +42,12 @@ export default function HistoryPage() {
   const handleExport = () => {
     if (exportLoansToCsv(filteredPaid, 'pocketpromise-history.csv')) {
       toast.success(t('action.exported', { count: filteredPaid.length }));
+    }
+  };
+
+  const handleExportPdf = () => {
+    if (exportLoansToPdf(filteredPaid, t('history.completedTitle'))) {
+      toast.success(t('action.pdfReady', { count: filteredPaid.length }));
     }
   };
 
@@ -186,15 +192,26 @@ export default function HistoryPage() {
             </button>
 
             {filteredPaid.length > 0 && (
-              <button
-                type="button"
-                onClick={handleExport}
-                className="saas-btn saas-btn-secondary"
-                style={{ minHeight: '32px', padding: '4px 10px', fontSize: '0.78rem' }}
-              >
-                <FiDownload size={13} />
-                {t('action.exportCsv')}
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={handleExport}
+                  className="saas-btn saas-btn-secondary"
+                  style={{ minHeight: '32px', padding: '4px 10px', fontSize: '0.78rem' }}
+                >
+                  <FiDownload size={13} />
+                  {t('action.exportCsv')}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportPdf}
+                  className="saas-btn saas-btn-secondary"
+                  style={{ minHeight: '32px', padding: '4px 10px', fontSize: '0.78rem' }}
+                >
+                  <FiFileText size={13} />
+                  {t('action.exportPdf')}
+                </button>
+              </>
             )}
           </div>
         </div>
