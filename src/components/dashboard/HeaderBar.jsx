@@ -9,6 +9,7 @@ import {
   FiSun,
   FiMoon,
   FiMail,
+  FiMessageCircle,
   FiCheckCircle,
   FiX,
 } from 'react-icons/fi';
@@ -42,6 +43,7 @@ export default function HeaderBar({ sidebarOpen = true, onToggleSidebar }) {
     activeRemindersCount,
     activeTab,
     startEmail,
+    startWhatsApp,
     markAsRepaid,
   } = usePocketPromise();
 
@@ -300,6 +302,19 @@ export default function HeaderBar({ sidebarOpen = true, onToggleSidebar }) {
                               style={{ minHeight: '30px', padding: '5px 8px' }}
                             >
                               <FiMail size={13} />
+                            </button>
+                            <button
+                              type="button"
+                              title={t('whatsapp.modalTitle')}
+                              aria-label={`WhatsApp ${loan.debtor}`}
+                              onClick={() => {
+                                setNotifOpen(false);
+                                startWhatsApp(loan);
+                              }}
+                              className="saas-btn saas-btn-secondary"
+                              style={{ minHeight: '30px', padding: '5px 8px' }}
+                            >
+                              <FiMessageCircle size={13} />
                             </button>
                             <button
                               type="button"

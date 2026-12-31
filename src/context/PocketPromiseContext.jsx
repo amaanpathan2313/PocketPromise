@@ -57,6 +57,7 @@ export function PocketPromiseProvider({ children }) {
   const [selectedLoanId, setSelectedLoanId] = useState(null);
   const [callingLoan, setCallingLoan] = useState(null);
   const [emailingLoan, setEmailingLoan] = useState(null);
+  const [whatsappingLoan, setWhatsappingLoan] = useState(null);
   const [lightboxData, setLightboxData] = useState({ isOpen: false, images: [], title: '' });
 
   const [aiPrefs, setAiPrefs] = useState(() => {
@@ -99,6 +100,9 @@ export function PocketPromiseProvider({ children }) {
 
   const startEmail = (loan) => setEmailingLoan(loan);
   const closeEmail = () => setEmailingLoan(null);
+
+  const startWhatsApp = (loan) => setWhatsappingLoan(loan);
+  const closeWhatsApp = () => setWhatsappingLoan(null);
 
   const openLightbox = (images, title = 'Loan Proof') => {
     setLightboxData({ isOpen: true, images: Array.isArray(images) ? images : [images], title });
@@ -426,6 +430,9 @@ export function PocketPromiseProvider({ children }) {
         emailingLoan,
         startEmail,
         closeEmail,
+        whatsappingLoan,
+        startWhatsApp,
+        closeWhatsApp,
         lightboxData,
         openLightbox,
         closeLightbox,

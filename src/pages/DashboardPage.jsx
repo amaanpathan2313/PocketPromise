@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { FiMail, FiPhoneCall, FiCheckCircle, FiUser } from 'react-icons/fi';
+import { FiMail, FiMessageCircle, FiPhoneCall, FiCheckCircle, FiUser } from 'react-icons/fi';
 import toast from 'react-hot-toast';
 import MetricCards from '../components/dashboard/MetricCards';
 import CashFlowChart from '../components/dashboard/CashFlowChart';
@@ -18,6 +18,7 @@ export default function DashboardPage() {
     setSearchQuery,
     setStatusFilter,
     startEmail,
+    startWhatsApp,
     startAICall,
     markAsRepaid,
   } = usePocketPromise();
@@ -174,6 +175,15 @@ export default function DashboardPage() {
                     >
                       <FiMail size={12} />
                       {t('table.btn.email')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => startWhatsApp(loan)}
+                      className="saas-btn saas-btn-secondary"
+                      style={{ minHeight: '30px', padding: '4px 10px', fontSize: '0.76rem' }}
+                    >
+                      <FiMessageCircle size={12} />
+                      {t('table.btn.whatsapp')}
                     </button>
                     <button
                       type="button"

@@ -7,6 +7,7 @@ import ReceivePaymentModal from '../modals/ReceivePaymentModal';
 import LoanDetailModal from '../modals/LoanDetailModal';
 import AICallSimulatorModal from '../modals/AICallSimulatorModal';
 import SendEmailModal from '../modals/SendEmailModal';
+import SendWhatsAppModal from '../modals/SendWhatsAppModal';
 import ImageLightboxModal from '../modals/ImageLightboxModal';
 import { PocketPromiseProvider, usePocketPromise } from '../../context/PocketPromiseContext';
 
@@ -116,6 +117,7 @@ function AppShellContent() {
       <LoanDetailModal />
       <AICallSimulatorModal />
       <SendEmailModal />
+      <SendWhatsAppModal />
       <ImageLightboxModal
         isOpen={lightboxData.isOpen}
         images={lightboxData.images}

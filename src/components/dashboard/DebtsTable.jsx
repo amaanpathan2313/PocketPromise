@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react';
 import {
   FiPhoneCall,
   FiMail,
+  FiMessageCircle,
   FiCheckCircle,
   FiTrash2,
   FiUsers,
@@ -41,6 +42,7 @@ export default function DebtsTable() {
     openReceiveModal,
     startAICall,
     startEmail,
+    startWhatsApp,
     markAsRepaid,
     deleteLoan,
     setIsAddModalOpen,
@@ -572,6 +574,17 @@ export default function DebtsTable() {
                         >
                           <FiMail size={13} />
                           <span>{t('table.btn.email')}</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => startWhatsApp(loan)}
+                          title={t('whatsapp.modalTitle')}
+                          className="saas-btn saas-btn-secondary"
+                          style={{ minHeight: '32px', padding: '5px 10px', fontSize: '0.78rem' }}
+                        >
+                          <FiMessageCircle size={13} />
+                          <span>{t('table.btn.whatsapp')}</span>
                         </button>
 
                         <button

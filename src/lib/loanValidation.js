@@ -87,10 +87,20 @@ export function isPastDueDate(raw) {
   return raw < todayIso;
 }
 
-export function validatePhone(raw) {
+export function validatePhone(raw, { required = false } = {}) {
   const trimmed = String(raw ?? '').trim();
-  if (!trimmed) return null;
+  if (!trimmed) return required ? { key: 'validation.phoneRequired' } : null;
   return MOBILE_EXACT_RE.test(trimmed) ? null : { key: 'validation.phoneInvalid' };
+}
+
+/**
+ * Builds a direct WhatsApp chat URL pre-filled with the reminder message.
+ */
+export function buildWhatsAppUrl(phone, message, countryCode = '91') {
+  const digits = sanitizeMobileInput(phone);
+  const cc = String(countryCode || '91').replace(/\D/g, '') || '91';
+  const text = encodeURIComponent(String(message ?? '').trim());
+  return `https://wa.me/${cc}${digits}?text=${text}`;
 }
 
 export function validateEmail(raw, { required = false } = {}) {

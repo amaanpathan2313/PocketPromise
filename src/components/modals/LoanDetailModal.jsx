@@ -3,6 +3,7 @@ import {
   FiX,
   FiEdit2,
   FiMail,
+  FiMessageCircle,
   FiPhoneCall,
   FiCheckCircle,
   FiRotateCcw,
@@ -58,6 +59,7 @@ export default function LoanDetailModal() {
     openReceiveModal,
     deleteLoan,
     startEmail,
+    startWhatsApp,
     startAICall,
     openLightbox,
   } = usePocketPromise();
@@ -693,6 +695,18 @@ export default function LoanDetailModal() {
                 >
                   <FiMail size={14} />
                   {t('table.btn.email')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    closeLoanDetail();
+                    startWhatsApp(selectedLoan);
+                  }}
+                  className="saas-btn saas-btn-secondary"
+                  style={{ minHeight: '36px' }}
+                >
+                  <FiMessageCircle size={14} />
+                  {t('table.btn.whatsapp')}
                 </button>
               </div>
 
