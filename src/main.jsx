@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { ClerkProvider } from '@clerk/clerk-react';
 import { ThemeProvider } from './context/ThemeContext';
+import { LanguageProvider } from './context/LanguageContext';
 import App from './App.jsx';
 import './index.css';
 
@@ -45,22 +46,24 @@ function MissingConfigScreen() {
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <ThemeProvider>
-      {!CLERK_KEY ? (
-        <MissingConfigScreen />
-      ) : (
-        <ClerkProvider
-          publishableKey={CLERK_KEY}
-          signInUrl="/sign-in"
-          signUpUrl="/sign-up"
-          signInFallbackRedirectUrl="/dashboard"
-          signUpFallbackRedirectUrl="/dashboard"
-          afterSignOutUrl="/sign-in"
-        >
-          <BrowserRouter>
-            <App />
-          </BrowserRouter>
-        </ClerkProvider>
-      )}
+      <LanguageProvider>
+        {!CLERK_KEY ? (
+          <MissingConfigScreen />
+        ) : (
+          <ClerkProvider
+            publishableKey={CLERK_KEY}
+            signInUrl="/sign-in"
+            signUpUrl="/sign-up"
+            signInFallbackRedirectUrl="/dashboard"
+            signUpFallbackRedirectUrl="/dashboard"
+            afterSignOutUrl="/sign-in"
+          >
+            <BrowserRouter>
+              <App />
+            </BrowserRouter>
+          </ClerkProvider>
+        )}
+      </LanguageProvider>
     </ThemeProvider>
   </StrictMode>
 );

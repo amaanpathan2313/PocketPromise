@@ -3,6 +3,8 @@ import { Outlet } from 'react-router-dom';
 import PocketPromiseSidebar from './PocketPromiseSidebar';
 import HeaderBar from '../dashboard/HeaderBar';
 import AddLoanModal from '../modals/AddLoanModal';
+import ReceivePaymentModal from '../modals/ReceivePaymentModal';
+import LoanDetailModal from '../modals/LoanDetailModal';
 import AICallSimulatorModal from '../modals/AICallSimulatorModal';
 import SendEmailModal from '../modals/SendEmailModal';
 import ImageLightboxModal from '../modals/ImageLightboxModal';
@@ -106,6 +108,8 @@ function AppShellContent() {
 
       {/* Global Modals (available across /dashboard, /history, and /settings) */}
       <AddLoanModal />
+      <ReceivePaymentModal />
+      <LoanDetailModal />
       <AICallSimulatorModal />
       <SendEmailModal />
       <ImageLightboxModal

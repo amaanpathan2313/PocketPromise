@@ -3,15 +3,21 @@ import { FiX, FiSend, FiExternalLink } from 'react-icons/fi';
 import toast from 'react-hot-toast';
 import { useUser } from '@clerk/clerk-react';
 import { usePocketPromise } from '../../context/PocketPromiseContext';
+import { useLanguage } from '../../context/LanguageContext';
 import { sendReminderEmail, isEmailConfigured } from '../../lib/reminderEngine';
 import templates from '../../lib/messages';
 import NativeDialog from '../ui/NativeDialog';
 
 export default function SendEmailModal() {
   const { emailingLoan, closeEmail, updateLoan, setLoans } = usePocketPromise();
+  const { emailTemplateIndex, t } = useLanguage();
   const { user } = useUser();
 
-  const [selectedLang, setSelectedLang] = useState(0);
+  const [selectedLang, setSelectedLang] = useState(emailTemplateIndex);
+
+  useEffect(() => {
+    setSelectedLang(emailTemplateIndex);
+  }, [emailTemplateIndex]);
   const [recipientEmail, setRecipientEmail] = useState('');
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
@@ -127,7 +133,7 @@ export default function SendEmailModal() {
               margin: 0,
             }}
           >
-            Send Email Reminder
+            {t('modal.sendEmailTitle')}
           </h1>
           <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '2px' }}>
             {debtorName} · ₹{formattedAmount} ({emailJsReady ? 'EmailJS ready' : 'Mail client fallback'})
@@ -152,7 +158,7 @@ export default function SendEmailModal() {
             htmlFor="reminder-recipient-email"
             style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 500, marginBottom: '6px', color: 'var(--text-secondary)' }}
           >
-            Recipient Email <span style={{ color: 'var(--danger)' }}>*</span>
+            {t('modal.recipientEmail')} <span style={{ color: 'var(--danger)' }}>*</span>
           </label>
           <input
             id="reminder-recipient-email"
@@ -168,7 +174,7 @@ export default function SendEmailModal() {
 
         <div>
           <span style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 500, marginBottom: '6px', color: 'var(--text-secondary)' }}>
-            Message Language
+            {t('modal.messageLanguage')}
           </span>
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
             {templates.map((t, idx) => {
@@ -201,7 +207,7 @@ export default function SendEmailModal() {
             htmlFor="reminder-subject"
             style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 500, marginBottom: '6px', color: 'var(--text-secondary)' }}
           >
-            Subject
+            {t('modal.subject')}
           </label>
           <input
             id="reminder-subject"
@@ -218,7 +224,7 @@ export default function SendEmailModal() {
             htmlFor="reminder-body"
             style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 500, marginBottom: '6px', color: 'var(--text-secondary)' }}
           >
-            Message
+            {t('modal.message')}
           </label>
           <textarea
             id="reminder-body"
@@ -249,12 +255,12 @@ export default function SendEmailModal() {
             className="saas-btn saas-btn-secondary"
           >
             <FiExternalLink size={15} />
-            Open Mail App
+            {t('modal.openMailApp')}
           </button>
 
           <button type="submit" disabled={isSending} className="saas-btn saas-btn-primary">
             <FiSend size={15} />
-            {isSending ? 'Sending...' : emailJsReady ? 'Send via EmailJS' : 'Send Reminder'}
+            {isSending ? t('modal.saving') : emailJsReady ? 'Send via EmailJS' : t('modal.sendReminder')}
           </button>
         </div>
       </form>

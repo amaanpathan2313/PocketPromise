@@ -11,6 +11,7 @@ import {
 } from 'recharts';
 import { FiCheckCircle } from 'react-icons/fi';
 import { usePocketPromise } from '../../context/PocketPromiseContext';
+import { useLanguage } from '../../context/LanguageContext';
 
 function BarTooltip({ active, payload }) {
   if (!active || !payload?.length) return null;
@@ -32,7 +33,14 @@ function BarTooltip({ active, payload }) {
 }
 
 export default function ReliabilityBarChart() {
-  const { allLoans } = usePocketPromise();
+  const {
+    allLoans,
+    overdueBucketFilter,
+    setOverdueBucketFilter,
+    setStatusFilter,
+    setIsAddModalOpen,
+  } = usePocketPromise();
+  const { t } = useLanguage();
 
   const { reliabilityData, hasOverdue } = useMemo(() => {
     const buckets = [
@@ -67,9 +75,19 @@ export default function ReliabilityBarChart() {
     return { reliabilityData: buckets, hasOverdue: foundOverdue };
   }, [allLoans]);
 
+  const handleEmptyClick = () => {
+    if (!allLoans?.length) {
+      setIsAddModalOpen(true);
+    } else {
+      setStatusFilter('active');
+      const el = document.getElementById('debts-ledger');
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
   return (
     <section className="saas-card" style={{ padding: '20px' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px', gap: '8px' }}>
         <h2
           style={{
             fontSize: '0.95rem',
@@ -79,20 +97,38 @@ export default function ReliabilityBarChart() {
             margin: 0,
           }}
         >
-          Overdue Aging
+          {t('charts.overdueAging')}
         </h2>
-        <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Days past due</span>
+
+        {overdueBucketFilter ? (
+          <button
+            type="button"
+            onClick={() => setOverdueBucketFilter(null)}
+            className="saas-btn saas-btn-ghost"
+            style={{ minHeight: '24px', padding: '2px 8px', fontSize: '0.72rem', color: 'var(--primary)' }}
+          >
+            {overdueBucketFilter} · {t('action.clearFilter')}
+          </button>
+        ) : (
+          <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{t('charts.daysPastDue')}</span>
+        )}
       </div>
 
       {!hasOverdue ? (
-        <div
+        <button
+          type="button"
+          onClick={handleEmptyClick}
           style={{
+            width: '100%',
             height: '132px',
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
             justifyContent: 'center',
             textAlign: 'center',
+            background: 'transparent',
+            border: 'none',
+            cursor: 'pointer',
           }}
         >
           <div
@@ -111,12 +147,12 @@ export default function ReliabilityBarChart() {
             <FiCheckCircle size={17} />
           </div>
           <span style={{ fontSize: '0.84rem', color: 'var(--text-primary)', fontWeight: 600 }}>
-            No Overdue Dues
+            {t('charts.noOverdue')}
           </span>
           <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-            All active borrowers are on schedule
+            {t('charts.noOverdueDesc')}
           </span>
-        </div>
+        </button>
       ) : (
         <div style={{ width: '100%', height: '132px' }}>
           <ResponsiveContainer width="100%" height="100%">
@@ -136,9 +172,23 @@ export default function ReliabilityBarChart() {
                 allowDecimals={false}
               />
               <Tooltip content={<BarTooltip />} />
-              <Bar dataKey="count" radius={[4, 4, 0, 0]} maxBarSize={22}>
+              <Bar
+                dataKey="count"
+                radius={[4, 4, 0, 0]}
+                maxBarSize={22}
+                style={{ cursor: 'pointer' }}
+                onClick={(entry) => {
+                  if (!entry?.range || entry.count === 0) return;
+                  setStatusFilter('all');
+                  setOverdueBucketFilter(overdueBucketFilter === entry.range ? null : entry.range);
+                }}
+              >
                 {reliabilityData.map((entry, idx) => (
-                  <Cell key={`bar-${idx}`} fill={entry.color} />
+                  <Cell
+                    key={`bar-${idx}`}
+                    fill={entry.color}
+                    opacity={!overdueBucketFilter || overdueBucketFilter === entry.range ? 1 : 0.35}
+                  />
                 ))}
               </Bar>
             </BarChart>

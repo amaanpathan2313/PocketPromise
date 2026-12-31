@@ -14,6 +14,16 @@ import {
 const PocketPromiseContext = createContext(null);
 const AI_PREFS_KEY = 'pocket_promise_ai_prefs';
 
+function matchesOverdueBucket(diffDays, bucketId) {
+  if (bucketId === '1-7d') return diffDays <= 7;
+  if (bucketId === '8-14d') return diffDays > 7 && diffDays <= 14;
+  if (bucketId === '15-30d') return diffDays > 14 && diffDays <= 30;
+  if (bucketId === '31-60d') return diffDays > 30 && diffDays <= 60;
+  if (bucketId === '60+d') return diffDays > 60 && diffDays <= 90;
+  if (bucketId === '90+d') return diffDays > 90;
+  return true;
+}
+
 export function PocketPromiseProvider({ children }) {
   const { user } = useUser();
   const userId = user?.id || 'public_lender';
@@ -39,8 +49,12 @@ export function PocketPromiseProvider({ children }) {
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all'); // all | active | overdue | repaid
+  const [overdueBucketFilter, setOverdueBucketFilter] = useState(null); // null | '1-7d' | ...
   const [activeTab, setActiveTab] = useState('dashboard');
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isReceiveModalOpen, setIsReceiveModalOpen] = useState(false);
+  const [receivingLoanId, setReceivingLoanId] = useState(null);
+  const [selectedLoanId, setSelectedLoanId] = useState(null);
   const [callingLoan, setCallingLoan] = useState(null);
   const [emailingLoan, setEmailingLoan] = useState(null);
   const [lightboxData, setLightboxData] = useState({ isOpen: false, images: [], title: '' });
@@ -69,6 +83,18 @@ export function PocketPromiseProvider({ children }) {
       }
       return next;
     });
+  };
+
+  const openLoanDetail = (loan) => setSelectedLoanId(loan?.id || null);
+  const closeLoanDetail = () => setSelectedLoanId(null);
+
+  const openReceiveModal = (loan = null) => {
+    setReceivingLoanId(loan?.id || null);
+    setIsReceiveModalOpen(true);
+  };
+  const closeReceiveModal = () => {
+    setIsReceiveModalOpen(false);
+    setReceivingLoanId(null);
   };
 
   const startEmail = (loan) => setEmailingLoan(loan);
@@ -130,9 +156,12 @@ export function PocketPromiseProvider({ children }) {
   }, []);
 
   const totalLent = loans.reduce((acc, curr) => acc + Number(curr.amount || 0), 0);
-  const totalRecovered = loans
-    .filter((l) => l.statusType === 'repaid' || l.status === 'Repaid')
-    .reduce((acc, curr) => acc + Number(curr.amount || 0), 0);
+  const totalRecovered = loans.reduce((acc, curr) => {
+    if (curr.statusType === 'repaid' || curr.status === 'Repaid') {
+      return acc + Number(curr.amount || 0);
+    }
+    return acc + Math.min(Number(curr.amount || 0), Number(curr.paidAmount || 0));
+  }, 0);
   const outstandingDebt = Math.max(0, totalLent - totalRecovered);
   const activeRemindersCount = loans.filter((l) => l.statusType !== 'repaid' && l.status !== 'Repaid').length;
 
@@ -231,8 +260,74 @@ export function PocketPromiseProvider({ children }) {
     }
   };
 
+  const reopenLoan = async (loanId) => {
+    setLoans((prev) =>
+      prev.map((l) =>
+        l.id === loanId
+          ? { ...l, status: 'Reminder Active', statusType: 'ai_call', repaidAt: null, paidAt: null, paidAmount: 0 }
+          : l
+      )
+    );
+
+    try {
+      const loanRef = ref(rtdb, `loans/${loanId}`);
+      await update(loanRef, {
+        status: 'Reminder Active',
+        statusType: 'ai_call',
+        repaidAt: null,
+        paidAt: null,
+        paidAmount: 0,
+      });
+    } catch (err) {
+      console.warn('Realtime Database reopenLoan failed (saved locally):', err);
+    }
+  };
+
+  const recordPayment = async (loanId, receivedAmount, note = '') => {
+    const target = loans.find((l) => l.id === loanId);
+    if (!target) return { settled: false };
+
+    const totalAmount = Number(target.amount || 0);
+    const prevPaid = Number(target.paidAmount || 0);
+    const nextPaid = Math.min(totalAmount, prevPaid + Number(receivedAmount || 0));
+    const settled = nextPaid >= totalAmount;
+    const nowIso = new Date().toISOString();
+
+    const existingPayments = Array.isArray(target.payments) ? target.payments : [];
+    const nextPayments = [
+      ...existingPayments,
+      {
+        id: `pay-${Date.now()}`,
+        amount: Number(receivedAmount || 0),
+        date: nowIso,
+        note: note.trim(),
+      },
+    ];
+
+    const updates = {
+      paidAmount: nextPaid,
+      payments: nextPayments,
+      status: settled ? 'Repaid' : 'Partial Paid',
+      statusType: settled ? 'repaid' : target.statusType || 'ai_call',
+      repaidAt: settled ? nowIso : null,
+      paidAt: settled ? nowIso : null,
+    };
+
+    setLoans((prev) => prev.map((l) => (l.id === loanId ? { ...l, ...updates } : l)));
+
+    try {
+      const loanRef = ref(rtdb, `loans/${loanId}`);
+      await update(loanRef, updates);
+    } catch (err) {
+      console.warn('Realtime Database recordPayment failed (saved locally):', err);
+    }
+
+    return { settled, nextPaid, totalAmount };
+  };
+
   const deleteLoan = async (loanId) => {
     setLoans((prev) => prev.filter((l) => l.id !== loanId));
+    if (selectedLoanId === loanId) setSelectedLoanId(null);
 
     try {
       const loanRef = ref(rtdb, `loans/${loanId}`);
@@ -243,13 +338,21 @@ export function PocketPromiseProvider({ children }) {
   };
 
   const updateLoan = async (loanId, updates) => {
+    const normalizedUpdates = { ...updates };
+    if (normalizedUpdates.debtor) {
+      normalizedUpdates.borrowerName = normalizedUpdates.debtor;
+    }
+    if (normalizedUpdates.dueDate) {
+      normalizedUpdates.dueDateDisplay = new Date(normalizedUpdates.dueDate).toLocaleDateString('en-GB');
+    }
+
     setLoans((prev) =>
-      prev.map((l) => (l.id === loanId ? { ...l, ...updates } : l))
+      prev.map((l) => (l.id === loanId ? { ...l, ...normalizedUpdates } : l))
     );
 
     try {
       const loanRef = ref(rtdb, `loans/${loanId}`);
-      await update(loanRef, updates);
+      await update(loanRef, normalizedUpdates);
     } catch (err) {
       console.warn('Realtime Database updateLoan failed:', err);
     }
@@ -261,11 +364,18 @@ export function PocketPromiseProvider({ children }) {
   const now = new Date();
   const filteredLoans = loans.filter((l) => {
     const isRepaid = l.status === 'Repaid' || l.statusType === 'repaid';
-    const isOverdue = !isRepaid && l.dueDate && new Date(l.dueDate) < now;
+    const dueObj = l.dueDate ? new Date(l.dueDate) : null;
+    const isOverdue = !isRepaid && dueObj && dueObj < now;
 
     if (statusFilter === 'active' && isRepaid) return false;
     if (statusFilter === 'overdue' && !isOverdue) return false;
     if (statusFilter === 'repaid' && !isRepaid) return false;
+
+    if (overdueBucketFilter) {
+      if (!isOverdue) return false;
+      const diffDays = Math.floor((now - dueObj) / (1000 * 60 * 60 * 24));
+      if (!matchesOverdueBucket(diffDays, overdueBucketFilter)) return false;
+    }
 
     if (activeTab === 'reminders' && isRepaid) return false;
 
@@ -281,6 +391,8 @@ export function PocketPromiseProvider({ children }) {
     );
   });
 
+  const selectedLoan = loans.find((l) => l.id === selectedLoanId) || null;
+
   return (
     <PocketPromiseContext.Provider
       value={{
@@ -295,10 +407,19 @@ export function PocketPromiseProvider({ children }) {
         setSearchQuery,
         statusFilter,
         setStatusFilter,
+        overdueBucketFilter,
+        setOverdueBucketFilter,
         activeTab,
         setActiveTab,
         isAddModalOpen,
         setIsAddModalOpen,
+        isReceiveModalOpen,
+        receivingLoan: loans.find((l) => l.id === receivingLoanId) || null,
+        openReceiveModal,
+        closeReceiveModal,
+        selectedLoan,
+        openLoanDetail,
+        closeLoanDetail,
         callingLoan,
         startAICall,
         closeAICall,
@@ -312,6 +433,8 @@ export function PocketPromiseProvider({ children }) {
         updateAiPrefs,
         addLoan,
         markAsRepaid,
+        reopenLoan,
+        recordPayment,
         deleteLoan,
         updateLoan,
         setLoans,

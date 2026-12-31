@@ -2,6 +2,7 @@ import { useState, useRef } from 'react';
 import { FiX, FiUploadCloud, FiTrash2, FiLoader } from 'react-icons/fi';
 import toast from 'react-hot-toast';
 import { usePocketPromise } from '../../context/PocketPromiseContext';
+import { useLanguage } from '../../context/LanguageContext';
 import { compressImage, formatFileSize } from '../../lib/imageCompressor';
 import { uploadLoanImages } from '../../lib/firebaseStorage';
 import NativeDialog from '../ui/NativeDialog';
@@ -14,6 +15,7 @@ const CHANNEL_OPTIONS = [
 
 export default function AddLoanModal() {
   const { isAddModalOpen, setIsAddModalOpen, addLoan } = usePocketPromise();
+  const { t } = useLanguage();
   const fileInputRef = useRef(null);
 
   const [debtor, setDebtor] = useState('');
@@ -167,10 +169,10 @@ export default function AddLoanModal() {
               margin: 0,
             }}
           >
-            Add New Loan
+            {t('modal.addLoanTitle')}
           </h1>
           <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-            Record a borrower promise, optional proof, and reminder preferences.
+            {t('modal.addLoanDesc')}
           </p>
         </div>
 
@@ -193,7 +195,7 @@ export default function AddLoanModal() {
             htmlFor="loan-debtor"
             style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 500, marginBottom: '6px', color: 'var(--text-secondary)' }}
           >
-            Debtor Name <span style={{ color: 'var(--danger)' }}>*</span>
+            {t('modal.debtorName')} <span style={{ color: 'var(--danger)' }}>*</span>
           </label>
           <input
             id="loan-debtor"
@@ -215,7 +217,7 @@ export default function AddLoanModal() {
               htmlFor="loan-amount"
               style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 500, marginBottom: '6px', color: 'var(--text-secondary)' }}
             >
-              Amount (₹ INR) <span style={{ color: 'var(--danger)' }}>*</span>
+              {t('modal.amountInr')} <span style={{ color: 'var(--danger)' }}>*</span>
             </label>
             <input
               id="loan-amount"
@@ -237,7 +239,7 @@ export default function AddLoanModal() {
               htmlFor="loan-due-date"
               style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 500, marginBottom: '6px', color: 'var(--text-secondary)' }}
             >
-              Promise Payback Date <span style={{ color: 'var(--danger)' }}>*</span>
+              {t('modal.dueDate')} <span style={{ color: 'var(--danger)' }}>*</span>
             </label>
             <input
               id="loan-due-date"
@@ -257,7 +259,7 @@ export default function AddLoanModal() {
               htmlFor="loan-phone"
               style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 500, marginBottom: '6px', color: 'var(--text-secondary)' }}
             >
-              Phone Number
+              {t('modal.phone')}
             </label>
             <input
               id="loan-phone"
@@ -276,7 +278,7 @@ export default function AddLoanModal() {
               htmlFor="loan-email"
               style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 500, marginBottom: '6px', color: 'var(--text-secondary)' }}
             >
-              Email Address
+              {t('modal.email')}
             </label>
             <input
               id="loan-email"
@@ -299,7 +301,7 @@ export default function AddLoanModal() {
             htmlFor="loan-notes"
             style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 500, marginBottom: '6px', color: 'var(--text-secondary)' }}
           >
-            Notes (Optional)
+            {t('modal.notes')}
           </label>
           <textarea
             id="loan-notes"
@@ -317,7 +319,7 @@ export default function AddLoanModal() {
         <div>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
             <span style={{ fontSize: '0.8125rem', fontWeight: 500, color: 'var(--text-secondary)' }}>
-              Proof Documents (Up to 3)
+              {t('modal.proofDocs')}
             </span>
             <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Auto-compressed</span>
           </div>
@@ -470,14 +472,14 @@ export default function AddLoanModal() {
             disabled={isSubmitting}
             className="saas-btn saas-btn-secondary"
           >
-            Cancel
+            {t('modal.cancel')}
           </button>
           <button
             type="submit"
             disabled={isSubmitting || isCompressing}
             className="saas-btn saas-btn-primary"
           >
-            {isSubmitting ? 'Saving...' : 'Save Loan'}
+            {isSubmitting ? t('modal.saving') : t('modal.saveLoan')}
           </button>
         </div>
       </form>

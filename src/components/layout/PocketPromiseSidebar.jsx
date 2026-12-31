@@ -13,14 +13,16 @@ import {
 } from 'react-icons/fi';
 import { usePocketPromise } from '../../context/PocketPromiseContext';
 import { useSignOutHandler } from '../../hooks/useSignOutHandler';
+import { useLanguage } from '../../context/LanguageContext';
+import BrandLogo from '../ui/BrandLogo';
 
 const NAV_ITEMS = [
-  { id: 'dashboard', label: 'Overview', icon: FiGrid, path: '/dashboard' },
-  { id: 'debtors', label: 'Debtors & Loans', icon: FiUsers, path: '/dashboard' },
-  { id: 'reminders', label: 'Active Reminders', icon: FiBell, path: '/dashboard' },
-  { id: 'analytics', label: 'Analytics', icon: FiBarChart2, path: '/dashboard' },
-  { id: 'history', label: 'Transaction History', icon: FiClock, path: '/history' },
-  { id: 'settings', label: 'Settings', icon: FiSettings, path: '/settings' },
+  { id: 'dashboard', labelKey: 'nav.overview', icon: FiGrid, path: '/dashboard' },
+  { id: 'debtors', labelKey: 'nav.debtors', icon: FiUsers, path: '/dashboard' },
+  { id: 'reminders', labelKey: 'nav.reminders', icon: FiBell, path: '/dashboard' },
+  { id: 'analytics', labelKey: 'nav.analytics', icon: FiBarChart2, path: '/dashboard' },
+  { id: 'history', labelKey: 'nav.history', icon: FiClock, path: '/history' },
+  { id: 'settings', labelKey: 'nav.settings', icon: FiSettings, path: '/settings' },
 ];
 
 export default function PocketPromiseSidebar({
@@ -33,6 +35,7 @@ export default function PocketPromiseSidebar({
   const { user } = useUser();
   const { handleSignOut, isSigningOut } = useSignOutHandler();
   const { activeTab, setActiveTab, activeRemindersCount } = usePocketPromise();
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -66,7 +69,7 @@ export default function PocketPromiseSidebar({
   };
 
   const displayName = user?.fullName || user?.firstName || 'User';
-  const displayEmail = user?.primaryEmailAddress?.emailAddress || 'Personal Workspace';
+  const displayEmail = user?.primaryEmailAddress?.emailAddress || t('nav.personalWorkspace');
   const avatarUrl = user?.imageUrl || null;
   const isSidebarInteractive = isDesktop ? desktopOpen : mobileOpen;
 
@@ -119,7 +122,6 @@ export default function PocketPromiseSidebar({
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: '10px',
                 background: 'transparent',
                 border: 'none',
                 padding: 0,
@@ -127,41 +129,7 @@ export default function PocketPromiseSidebar({
                 textAlign: 'left',
               }}
             >
-              <div
-                style={{
-                  width: '32px',
-                  height: '32px',
-                  borderRadius: '10px',
-                  backgroundColor: 'var(--primary)',
-                  color: 'var(--text-inverse)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontFamily: 'var(--font-display)',
-                  fontWeight: 700,
-                  fontSize: '0.95rem',
-                  boxShadow: 'var(--shadow-soft)',
-                }}
-              >
-                P
-              </div>
-              <div>
-                <div
-                  style={{
-                    fontFamily: 'var(--font-display)',
-                    fontWeight: 700,
-                    fontSize: '1.05rem',
-                    letterSpacing: '-0.02em',
-                    color: 'var(--text-primary)',
-                    lineHeight: 1.15,
-                  }}
-                >
-                  PocketPromise
-                </div>
-                <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 500 }}>
-                  Repayment Ledger
-                </div>
-              </div>
+              <BrandLogo size="md" subtitle={t('brand.subtitle')} />
             </button>
 
             <button
@@ -197,12 +165,13 @@ export default function PocketPromiseSidebar({
                 padding: '4px 10px 8px',
               }}
             >
-              Workspace
+              {t('nav.workspace')}
             </div>
 
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const active = isItemActive(item);
+              const label = t(item.labelKey);
               return (
                 <button
                   key={item.id}
@@ -236,7 +205,7 @@ export default function PocketPromiseSidebar({
                       }}
                     />
                     <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      {item.label}
+                      {label}
                     </span>
                   </span>
 
@@ -264,7 +233,7 @@ export default function PocketPromiseSidebar({
           {/* User Footer + Logout */}
           <div
             style={{
-              padding: '14px 12px',
+              padding: '12px',
               borderTop: '1px solid var(--border-subtle)',
               display: 'flex',
               alignItems: 'center',
@@ -272,7 +241,27 @@ export default function PocketPromiseSidebar({
               gap: '8px',
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+            <button
+              type="button"
+              onClick={() => {
+                navigate('/settings');
+                if (!isDesktop) onCloseMobile?.();
+              }}
+              title={t('nav.settings')}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '10px',
+                minWidth: 0,
+                flex: 1,
+                background: 'transparent',
+                border: 'none',
+                padding: '4px',
+                borderRadius: '8px',
+                cursor: 'pointer',
+                textAlign: 'left',
+              }}
+            >
               {avatarUrl ? (
                 <img
                   src={avatarUrl}
@@ -331,14 +320,14 @@ export default function PocketPromiseSidebar({
                   {displayEmail}
                 </span>
               </div>
-            </div>
+            </button>
 
             <button
               type="button"
               onClick={handleSignOut}
               disabled={isSigningOut}
-              title={isSigningOut ? 'Signing out...' : 'Log Out'}
-              aria-label="Log Out"
+              title={isSigningOut ? t('nav.signingOut') : t('nav.logout')}
+              aria-label={t('nav.logout')}
               className="saas-btn saas-btn-ghost"
               style={{
                 minHeight: '34px',

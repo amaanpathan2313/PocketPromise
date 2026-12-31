@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
   ResponsiveContainer,
   AreaChart,
@@ -10,11 +10,16 @@ import {
 } from 'recharts';
 import { FiTrendingUp } from 'react-icons/fi';
 import { usePocketPromise } from '../../context/PocketPromiseContext';
+import { useLanguage } from '../../context/LanguageContext';
 
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const RANGES = [3, 6, 12];
 
-function CustomTooltip({ active, payload, label }) {
+function CustomTooltip({ active, payload, label, lentLabel, recoveredLabel }) {
   if (!active || !payload?.length) return null;
+  const lentItem = payload.find((p) => p.dataKey === 'lent');
+  const recoveredItem = payload.find((p) => p.dataKey === 'recovered');
+
   return (
     <div
       className="saas-card"
@@ -28,32 +33,40 @@ function CustomTooltip({ active, payload, label }) {
         {label}
       </p>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.82rem' }}>
-          <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: 'var(--primary)' }} />
-          <span style={{ color: 'var(--text-secondary)' }}>Lent:</span>
-          <span className="tabular-nums" style={{ color: 'var(--text-primary)', fontWeight: 600 }}>
-            ₹{Number(payload[0]?.value || 0).toLocaleString('en-IN')}
-          </span>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.82rem' }}>
-          <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: 'var(--success)' }} />
-          <span style={{ color: 'var(--text-secondary)' }}>Recovered:</span>
-          <span className="tabular-nums" style={{ color: 'var(--text-primary)', fontWeight: 600 }}>
-            ₹{Number(payload[1]?.value || 0).toLocaleString('en-IN')}
-          </span>
-        </div>
+        {lentItem && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.82rem' }}>
+            <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: 'var(--primary)' }} />
+            <span style={{ color: 'var(--text-secondary)' }}>{lentLabel}:</span>
+            <span className="tabular-nums" style={{ color: 'var(--text-primary)', fontWeight: 600 }}>
+              ₹{Number(lentItem.value || 0).toLocaleString('en-IN')}
+            </span>
+          </div>
+        )}
+        {recoveredItem && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.82rem' }}>
+            <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: 'var(--success)' }} />
+            <span style={{ color: 'var(--text-secondary)' }}>{recoveredLabel}:</span>
+            <span className="tabular-nums" style={{ color: 'var(--text-primary)', fontWeight: 600 }}>
+              ₹{Number(recoveredItem.value || 0).toLocaleString('en-IN')}
+            </span>
+          </div>
+        )}
       </div>
     </div>
   );
 }
 
 export default function CashFlowChart() {
-  const { allLoans } = usePocketPromise();
+  const { allLoans, setIsAddModalOpen } = usePocketPromise();
+  const { t } = useLanguage();
+  const [rangeMonths, setRangeMonths] = useState(6);
+  const [showLent, setShowLent] = useState(true);
+  const [showRecovered, setShowRecovered] = useState(true);
 
   const chartData = useMemo(() => {
     const today = new Date();
     const months = [];
-    for (let i = 5; i >= 0; i--) {
+    for (let i = rangeMonths - 1; i >= 0; i--) {
       const d = new Date(today.getFullYear(), today.getMonth() - i, 1);
       months.push({
         monthIndex: d.getMonth(),
@@ -76,22 +89,37 @@ export default function CashFlowChart() {
         if (matchLent) matchLent.lent += amount;
       }
 
-      if (loan.status === 'Repaid' || loan.statusType === 'repaid') {
+      const recoveredVal =
+        loan.status === 'Repaid' || loan.statusType === 'repaid'
+          ? amount
+          : Math.min(amount, Number(loan.paidAmount || 0));
+
+      if (recoveredVal > 0) {
         const repaidSource = loan.repaidAt || loan.paidAt || loan.createdAt || loan.dueDate;
         const repaidDate = repaidSource ? new Date(repaidSource) : today;
         if (!Number.isNaN(repaidDate.getTime())) {
           const matchRepaid = months.find(
             (m) => m.monthIndex === repaidDate.getMonth() && m.year === repaidDate.getFullYear()
           );
-          if (matchRepaid) matchRepaid.recovered += amount;
+          if (matchRepaid) matchRepaid.recovered += recoveredVal;
         }
       }
     });
 
     return months;
-  }, [allLoans]);
+  }, [allLoans, rangeMonths]);
 
   const hasData = Boolean(allLoans && allLoans.length > 0);
+
+  const toggleSeries = (which) => {
+    if (which === 'lent') {
+      if (showLent && !showRecovered) return;
+      setShowLent((p) => !p);
+    } else {
+      if (showRecovered && !showLent) return;
+      setShowRecovered((p) => !p);
+    }
+  };
 
   return (
     <section
@@ -124,29 +152,87 @@ export default function CashFlowChart() {
               margin: 0,
             }}
           >
-            Cash Flow
+            {t('charts.cashFlowTitle')}
           </h2>
           <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-            Money lent vs. recovered over the last 6 months
+            {t('charts.cashFlowSubtitle')}
           </p>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '16px', fontSize: '0.8rem' }}>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: 'var(--text-secondary)' }}>
-            <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: 'var(--primary)' }} />
-            Lent
-          </span>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: 'var(--text-secondary)' }}>
-            <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: 'var(--success)' }} />
-            Recovered
-          </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+          {/* Interactive Series Toggles */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <button
+              type="button"
+              aria-pressed={showLent}
+              onClick={() => toggleSeries('lent')}
+              className="saas-btn"
+              style={{
+                minHeight: '28px',
+                padding: '3px 10px',
+                fontSize: '0.76rem',
+                backgroundColor: showLent ? 'var(--primary-tint)' : 'var(--bg-inset)',
+                borderColor: showLent ? 'var(--primary-border)' : 'var(--border-subtle)',
+                color: showLent ? 'var(--text-primary)' : 'var(--text-muted)',
+              }}
+            >
+              <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: 'var(--primary)' }} />
+              {t('charts.lent')}
+            </button>
+            <button
+              type="button"
+              aria-pressed={showRecovered}
+              onClick={() => toggleSeries('recovered')}
+              className="saas-btn"
+              style={{
+                minHeight: '28px',
+                padding: '3px 10px',
+                fontSize: '0.76rem',
+                backgroundColor: showRecovered ? 'var(--success-tint)' : 'var(--bg-inset)',
+                borderColor: showRecovered ? 'var(--success-border)' : 'var(--border-subtle)',
+                color: showRecovered ? 'var(--text-primary)' : 'var(--text-muted)',
+              }}
+            >
+              <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: 'var(--success)' }} />
+              {t('charts.recovered')}
+            </button>
+          </div>
+
+          {/* Timeframe Switcher */}
+          <div role="group" aria-label="Chart timeframe" style={{ display: 'flex', gap: '4px' }}>
+            {RANGES.map((m) => {
+              const active = rangeMonths === m;
+              return (
+                <button
+                  key={m}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setRangeMonths(m)}
+                  className="saas-btn"
+                  style={{
+                    minHeight: '28px',
+                    padding: '3px 9px',
+                    fontSize: '0.74rem',
+                    backgroundColor: active ? 'var(--bg-elevated)' : 'transparent',
+                    borderColor: active ? 'var(--border-strong)' : 'transparent',
+                    color: active ? 'var(--text-primary)' : 'var(--text-muted)',
+                  }}
+                >
+                  {m}M
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
       <div style={{ flex: 1, width: '100%', minHeight: '250px' }}>
         {!hasData ? (
-          <div
+          <button
+            type="button"
+            onClick={() => setIsAddModalOpen(true)}
             style={{
+              width: '100%',
               height: '100%',
               minHeight: '250px',
               display: 'flex',
@@ -155,6 +241,9 @@ export default function CashFlowChart() {
               justifyContent: 'center',
               textAlign: 'center',
               padding: '20px',
+              background: 'transparent',
+              border: 'none',
+              cursor: 'pointer',
             }}
           >
             <div
@@ -173,12 +262,12 @@ export default function CashFlowChart() {
               <FiTrendingUp size={20} />
             </div>
             <div style={{ color: 'var(--text-primary)', fontWeight: 600, fontSize: '0.94rem', marginBottom: '4px' }}>
-              No cash flow activity yet
+              {t('charts.noCashFlowTitle')}
             </div>
             <p style={{ color: 'var(--text-muted)', fontSize: '0.82rem', maxWidth: '300px' }}>
-              Add your first loan record to plot monthly lending and recovery trends.
+              {t('charts.noCashFlowDesc')}
             </p>
-          </div>
+          </button>
         ) : (
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={chartData} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
@@ -204,23 +293,34 @@ export default function CashFlowChart() {
                 tickLine={false}
                 tick={{ fill: 'var(--text-muted)', fontSize: 11 }}
               />
-              <Tooltip content={<CustomTooltip />} />
-              <Area
-                type="monotone"
-                dataKey="lent"
-                stroke="var(--primary)"
-                strokeWidth={2}
-                fillOpacity={1}
-                fill="url(#lentGradient)"
+              <Tooltip
+                content={
+                  <CustomTooltip
+                    lentLabel={t('charts.lent')}
+                    recoveredLabel={t('charts.recovered')}
+                  />
+                }
               />
-              <Area
-                type="monotone"
-                dataKey="recovered"
-                stroke="var(--success)"
-                strokeWidth={2}
-                fillOpacity={1}
-                fill="url(#recoveredGradient)"
-              />
+              {showLent && (
+                <Area
+                  type="monotone"
+                  dataKey="lent"
+                  stroke="var(--primary)"
+                  strokeWidth={2}
+                  fillOpacity={1}
+                  fill="url(#lentGradient)"
+                />
+              )}
+              {showRecovered && (
+                <Area
+                  type="monotone"
+                  dataKey="recovered"
+                  stroke="var(--success)"
+                  strokeWidth={2}
+                  fillOpacity={1}
+                  fill="url(#recoveredGradient)"
+                />
+              )}
             </AreaChart>
           </ResponsiveContainer>
         )}

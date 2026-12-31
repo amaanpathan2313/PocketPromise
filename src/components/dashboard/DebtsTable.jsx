@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import {
   FiPhoneCall,
   FiMail,
@@ -7,16 +7,22 @@ import {
   FiUsers,
   FiImage,
   FiPlus,
+  FiDownload,
+  FiArrowUp,
+  FiArrowDown,
+  FiArrowDownLeft,
 } from 'react-icons/fi';
 import toast from 'react-hot-toast';
 import { usePocketPromise } from '../../context/PocketPromiseContext';
+import { useLanguage } from '../../context/LanguageContext';
+import { exportLoansToCsv } from '../../lib/exportCsv';
 import ConfirmDialog from '../ui/ConfirmDialog';
 
 const FILTER_OPTIONS = [
-  { id: 'all', label: 'All' },
-  { id: 'active', label: 'Active' },
-  { id: 'overdue', label: 'Overdue' },
-  { id: 'repaid', label: 'Repaid' },
+  { id: 'all', labelKey: 'table.filter.all' },
+  { id: 'active', labelKey: 'table.filter.active' },
+  { id: 'overdue', labelKey: 'table.filter.overdue' },
+  { id: 'repaid', labelKey: 'table.filter.repaid' },
 ];
 
 export default function DebtsTable() {
@@ -26,8 +32,12 @@ export default function DebtsTable() {
     isLoading,
     statusFilter,
     setStatusFilter,
+    overdueBucketFilter,
+    setOverdueBucketFilter,
     searchQuery,
     setSearchQuery,
+    openLoanDetail,
+    openReceiveModal,
     startAICall,
     startEmail,
     markAsRepaid,
@@ -35,14 +45,52 @@ export default function DebtsTable() {
     setIsAddModalOpen,
     openLightbox,
   } = usePocketPromise();
+  const { t } = useLanguage();
 
   const [loanToDelete, setLoanToDelete] = useState(null);
+  const [sortConfig, setSortConfig] = useState({ key: 'createdAt', dir: 'desc' });
 
   const formatINR = (val) =>
     `₹${Number(val || 0).toLocaleString('en-IN', {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     })}`;
+
+  const sortedLoans = useMemo(() => {
+    const list = [...loans];
+    const { key, dir } = sortConfig;
+    const mult = dir === 'asc' ? 1 : -1;
+
+    list.sort((a, b) => {
+      if (key === 'amount') return (Number(a.amount || 0) - Number(b.amount || 0)) * mult;
+      if (key === 'debtor') {
+        const na = (a.debtor || a.borrowerName || '').toLowerCase();
+        const nb = (b.debtor || b.borrowerName || '').toLowerCase();
+        return na.localeCompare(nb) * mult;
+      }
+      if (key === 'dueDate') {
+        return (new Date(a.dueDate || 0) - new Date(b.dueDate || 0)) * mult;
+      }
+      if (key === 'status') {
+        return (a.status || '').localeCompare(b.status || '') * mult;
+      }
+      return (new Date(a.createdAt || 0) - new Date(b.createdAt || 0)) * mult;
+    });
+    return list;
+  }, [loans, sortConfig]);
+
+  const toggleSort = (key) => {
+    setSortConfig((prev) =>
+      prev.key === key
+        ? { key, dir: prev.dir === 'asc' ? 'desc' : 'asc' }
+        : { key, dir: key === 'amount' ? 'desc' : 'asc' }
+    );
+  };
+
+  const renderSortIcon = (key) => {
+    if (sortConfig.key !== key) return null;
+    return sortConfig.dir === 'asc' ? <FiArrowUp size={12} /> : <FiArrowDown size={12} />;
+  };
 
   const getStatusBadge = (loan) => {
     const { status, statusType, dueDate } = loan;
@@ -65,7 +113,7 @@ export default function DebtsTable() {
             gap: '5px',
           }}
         >
-          Repaid
+          {t('charts.repaid')}
         </span>
       );
     }
@@ -86,7 +134,7 @@ export default function DebtsTable() {
             gap: '5px',
           }}
         >
-          Overdue · {status || 'Pending'}
+          {t('charts.overdue')} · {status || 'Pending'}
         </span>
       );
     }
@@ -123,10 +171,16 @@ export default function DebtsTable() {
     setLoanToDelete(null);
   };
 
-  const hasFilters = statusFilter !== 'all' || Boolean(searchQuery.trim());
+  const handleExport = () => {
+    if (exportLoansToCsv(sortedLoans, 'pocketpromise-loans.csv')) {
+      toast.success(t('action.exported', { count: sortedLoans.length }));
+    }
+  };
+
+  const hasFilters = statusFilter !== 'all' || Boolean(overdueBucketFilter) || Boolean(searchQuery.trim());
 
   return (
-    <section className="saas-card" style={{ padding: '20px 22px' }}>
+    <section id="debts-ledger" className="saas-card" style={{ padding: '20px 22px' }}>
       {/* Table Header & Filter Pills */}
       <div
         style={{
@@ -149,36 +203,84 @@ export default function DebtsTable() {
               margin: 0,
             }}
           >
-            Loans &amp; Reminder Ledger
+            {t('table.title')}
           </h2>
           <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-            {loans.length} of {allLoans.length} record{allLoans.length === 1 ? '' : 's'} shown
+            {t('table.shownCount', { shown: sortedLoans.length, total: allLoans.length })}
           </p>
         </div>
 
-        <div role="group" aria-label="Filter loans by status" style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-          {FILTER_OPTIONS.map((opt) => {
-            const active = statusFilter === opt.id;
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setStatusFilter(opt.id)}
-                className="saas-btn"
-                style={{
-                  minHeight: '32px',
-                  padding: '4px 12px',
-                  fontSize: '0.8rem',
-                  backgroundColor: active ? 'var(--primary-tint)' : 'var(--bg-inset)',
-                  color: active ? 'var(--primary)' : 'var(--text-secondary)',
-                  borderColor: active ? 'var(--primary-border)' : 'var(--border-subtle)',
-                }}
-              >
-                {opt.label}
-              </button>
-            );
-          })}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          {overdueBucketFilter && (
+            <button
+              type="button"
+              onClick={() => setOverdueBucketFilter(null)}
+              className="saas-btn"
+              style={{
+                minHeight: '32px',
+                padding: '4px 10px',
+                fontSize: '0.78rem',
+                backgroundColor: 'var(--warning-tint)',
+                color: 'var(--warning)',
+                borderColor: 'var(--warning-border)',
+              }}
+            >
+              {overdueBucketFilter} · ×
+            </button>
+          )}
+
+          <div role="group" aria-label="Filter loans by status" style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+            {FILTER_OPTIONS.map((opt) => {
+              const active = statusFilter === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setStatusFilter(opt.id)}
+                  className="saas-btn"
+                  style={{
+                    minHeight: '32px',
+                    padding: '4px 12px',
+                    fontSize: '0.8rem',
+                    backgroundColor: active ? 'var(--primary-tint)' : 'var(--bg-inset)',
+                    color: active ? 'var(--primary)' : 'var(--text-secondary)',
+                    borderColor: active ? 'var(--primary-border)' : 'var(--border-subtle)',
+                  }}
+                >
+                  {t(opt.labelKey)}
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => openReceiveModal(null)}
+            className="saas-btn saas-btn-secondary"
+            style={{
+              minHeight: '32px',
+              padding: '4px 10px',
+              fontSize: '0.78rem',
+              color: 'var(--success)',
+              borderColor: 'var(--success-border)',
+            }}
+          >
+            <FiArrowDownLeft size={13} />
+            <span>{t('receive.btn')}</span>
+          </button>
+
+          {sortedLoans.length > 0 && (
+            <button
+              type="button"
+              onClick={handleExport}
+              className="saas-btn saas-btn-secondary"
+              style={{ minHeight: '32px', padding: '4px 10px', fontSize: '0.78rem' }}
+            >
+              <FiDownload size={13} />
+              <span>{t('action.exportCsv')}</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -186,14 +288,10 @@ export default function DebtsTable() {
       {isLoading && allLoans.length === 0 ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', padding: '12px 0' }}>
           {[1, 2, 3].map((i) => (
-            <div
-              key={i}
-              className="saas-inset"
-              style={{ height: '54px', opacity: 0.6 }}
-            />
+            <div key={i} className="saas-inset" style={{ height: '54px', opacity: 0.6 }} />
           ))}
         </div>
-      ) : loans.length === 0 ? (
+      ) : sortedLoans.length === 0 ? (
         <div style={{ padding: '44px 20px', textAlign: 'center' }}>
           <div
             style={{
@@ -211,23 +309,22 @@ export default function DebtsTable() {
             <FiUsers size={20} />
           </div>
           <div style={{ fontSize: '0.95rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px' }}>
-            {hasFilters ? 'No loans match your current filters' : 'No loans recorded yet'}
+            {hasFilters ? t('table.emptyFilteredTitle') : t('table.emptyTitle')}
           </div>
           <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', maxWidth: '340px', marginInline: 'auto', marginBottom: '16px' }}>
-            {hasFilters
-              ? 'Reset the search query or status filter to view all records.'
-              : 'Record a borrower promise to track repayment and send automated follow-ups.'}
+            {hasFilters ? t('table.emptyFilteredDesc') : t('table.emptyDesc')}
           </p>
           {hasFilters ? (
             <button
               type="button"
               onClick={() => {
                 setStatusFilter('all');
+                setOverdueBucketFilter(null);
                 setSearchQuery('');
               }}
               className="saas-btn saas-btn-secondary"
             >
-              Clear filters
+              {t('table.clearFilters')}
             </button>
           ) : (
             <button
@@ -236,34 +333,118 @@ export default function DebtsTable() {
               className="saas-btn saas-btn-primary"
             >
               <FiPlus size={16} />
-              Add Your First Loan
+              {t('table.addFirstLoan')}
             </button>
           )}
         </div>
       ) : (
-        <div
-          tabIndex={0}
-          role="region"
-          aria-labelledby="debts-table-title"
-          className="table-scroll-region"
-        >
+        <div tabIndex={0} role="region" aria-labelledby="debts-table-title" className="table-scroll-region">
           <table className="debts-table">
             <thead>
               <tr>
-                <th>Debtor</th>
-                <th style={{ textAlign: 'right' }}>Amount</th>
-                <th>Due Date</th>
-                <th>Status</th>
-                <th style={{ textAlign: 'right' }}>Actions</th>
+                <th aria-sort={sortConfig.key === 'debtor' ? (sortConfig.dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
+                  <button
+                    type="button"
+                    onClick={() => toggleSort('debtor')}
+                    style={{
+                      background: 'transparent',
+                      border: 'none',
+                      padding: 0,
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      color: sortConfig.key === 'debtor' ? 'var(--text-primary)' : 'inherit',
+                    }}
+                  >
+                    {t('table.col.debtor')}
+                    {renderSortIcon('debtor')}
+                  </button>
+                </th>
+                <th
+                  style={{ textAlign: 'right' }}
+                  aria-sort={sortConfig.key === 'amount' ? (sortConfig.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleSort('amount')}
+                    style={{
+                      background: 'transparent',
+                      border: 'none',
+                      padding: 0,
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      color: sortConfig.key === 'amount' ? 'var(--text-primary)' : 'inherit',
+                    }}
+                  >
+                    {t('table.col.amount')}
+                    {renderSortIcon('amount')}
+                  </button>
+                </th>
+                <th aria-sort={sortConfig.key === 'dueDate' ? (sortConfig.dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
+                  <button
+                    type="button"
+                    onClick={() => toggleSort('dueDate')}
+                    style={{
+                      background: 'transparent',
+                      border: 'none',
+                      padding: 0,
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      color: sortConfig.key === 'dueDate' ? 'var(--text-primary)' : 'inherit',
+                    }}
+                  >
+                    {t('table.col.dueDate')}
+                    {renderSortIcon('dueDate')}
+                  </button>
+                </th>
+                <th aria-sort={sortConfig.key === 'status' ? (sortConfig.dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
+                  <button
+                    type="button"
+                    onClick={() => toggleSort('status')}
+                    style={{
+                      background: 'transparent',
+                      border: 'none',
+                      padding: 0,
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      color: sortConfig.key === 'status' ? 'var(--text-primary)' : 'inherit',
+                    }}
+                  >
+                    {t('table.col.status')}
+                    {renderSortIcon('status')}
+                  </button>
+                </th>
+                <th style={{ textAlign: 'right' }}>{t('table.col.actions')}</th>
               </tr>
             </thead>
             <tbody>
-              {loans.map((loan) => {
+              {sortedLoans.map((loan) => {
                 const isRepaid = loan.status === 'Repaid' || loan.statusType === 'repaid';
                 return (
                   <tr key={loan.id}>
                     <td>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                      <button
+                        type="button"
+                        onClick={() => openLoanDetail(loan)}
+                        title={t('detail.clickToInspect')}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '10px',
+                          background: 'transparent',
+                          border: 'none',
+                          padding: 0,
+                          cursor: 'pointer',
+                          textAlign: 'left',
+                        }}
+                      >
                         <img
                           src={loan.avatar}
                           alt={loan.debtor}
@@ -287,24 +468,29 @@ export default function DebtsTable() {
                             </div>
                           )}
                         </div>
-                      </div>
+                      </button>
                     </td>
 
                     <td
-                      data-label="Amount"
+                      data-label={t('table.col.amount')}
                       className="tabular-nums"
                       style={{ textAlign: 'right', fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)' }}
                     >
-                      {formatINR(loan.amount)}
+                      <div>{formatINR(loan.amount)}</div>
+                      {!isRepaid && Number(loan.paidAmount || 0) > 0 && (
+                        <div style={{ fontSize: '0.72rem', fontWeight: 500, color: 'var(--success)' }}>
+                          {t('receive.partialBadge', { paid: Number(loan.paidAmount).toLocaleString('en-IN') })}
+                        </div>
+                      )}
                     </td>
 
-                    <td data-label="Due Date" style={{ fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+                    <td data-label={t('table.col.dueDate')} style={{ fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
                       {loan.dueDateDisplay || loan.dueDate}
                     </td>
 
-                    <td data-label="Status">{getStatusBadge(loan)}</td>
+                    <td data-label={t('table.col.status')}>{getStatusBadge(loan)}</td>
 
-                    <td data-label="Actions" style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                    <td data-label={t('table.col.actions')} style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                       <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'flex-end', gap: '6px', flexWrap: 'wrap' }}>
                         {loan.imageUrls && loan.imageUrls.length > 0 && (
                           <button
@@ -315,7 +501,7 @@ export default function DebtsTable() {
                             style={{ minHeight: '32px', padding: '5px 10px', fontSize: '0.78rem' }}
                           >
                             <FiImage size={13} />
-                            <span>Proof ({loan.imageUrls.length})</span>
+                            <span>{t('table.btn.proof', { count: loan.imageUrls.length })}</span>
                           </button>
                         )}
 
@@ -327,7 +513,7 @@ export default function DebtsTable() {
                           style={{ minHeight: '32px', padding: '5px 10px', fontSize: '0.78rem' }}
                         >
                           <FiPhoneCall size={13} />
-                          <span>Call Sim</span>
+                          <span>{t('table.btn.callSim')}</span>
                         </button>
 
                         <button
@@ -338,26 +524,45 @@ export default function DebtsTable() {
                           style={{ minHeight: '32px', padding: '5px 10px', fontSize: '0.78rem' }}
                         >
                           <FiMail size={13} />
-                          <span>Email</span>
+                          <span>{t('table.btn.email')}</span>
                         </button>
 
                         {!isRepaid && (
-                          <button
-                            type="button"
-                            onClick={() => handleMarkRepaid(loan)}
-                            title="Mark Debt as Repaid"
-                            className="saas-btn saas-btn-secondary"
-                            style={{
-                              minHeight: '32px',
-                              padding: '5px 10px',
-                              fontSize: '0.78rem',
-                              color: 'var(--success)',
-                              borderColor: 'var(--success-border)',
-                            }}
-                          >
-                            <FiCheckCircle size={13} />
-                            <span>Repaid</span>
-                          </button>
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => openReceiveModal(loan)}
+                              title={t('receive.title')}
+                              className="saas-btn saas-btn-secondary"
+                              style={{
+                                minHeight: '32px',
+                                padding: '5px 10px',
+                                fontSize: '0.78rem',
+                                color: 'var(--success)',
+                                borderColor: 'var(--success-border)',
+                              }}
+                            >
+                              <FiArrowDownLeft size={13} />
+                              <span>{t('receive.rowBtn')}</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => handleMarkRepaid(loan)}
+                              title="Mark Debt as Repaid"
+                              className="saas-btn saas-btn-secondary"
+                              style={{
+                                minHeight: '32px',
+                                padding: '5px 10px',
+                                fontSize: '0.78rem',
+                                color: 'var(--success)',
+                                borderColor: 'var(--success-border)',
+                              }}
+                            >
+                              <FiCheckCircle size={13} />
+                              <span>{t('table.btn.repaid')}</span>
+                            </button>
+                          </>
                         )}
 
                         <button
@@ -382,14 +587,14 @@ export default function DebtsTable() {
 
       <ConfirmDialog
         isOpen={Boolean(loanToDelete)}
-        title="Delete loan record?"
+        title={t('table.deleteTitle')}
         message={
           loanToDelete
             ? `This will permanently remove ${loanToDelete.debtor}'s record (${formatINR(loanToDelete.amount)}) from your ledger.`
             : ''
         }
-        confirmLabel="Delete record"
-        cancelLabel="Keep record"
+        confirmLabel={t('table.deleteConfirm')}
+        cancelLabel={t('table.deleteKeep')}
         variant="danger"
         onConfirm={confirmDelete}
         onCancel={() => setLoanToDelete(null)}

@@ -1,24 +1,53 @@
+import { useState, useMemo } from 'react';
 import dayjs from 'dayjs';
-import { FiCheckCircle, FiCalendar, FiClock, FiInbox, FiImage } from 'react-icons/fi';
+import { FiCheckCircle, FiCalendar, FiClock, FiInbox, FiImage, FiRotateCcw, FiTrash2, FiDownload } from 'react-icons/fi';
+import toast from 'react-hot-toast';
 import { useLoans } from '../hooks/useLoans';
 import { usePocketPromise } from '../context/PocketPromiseContext';
+import { useLanguage } from '../context/LanguageContext';
+import { exportLoansToCsv } from '../lib/exportCsv';
+import ConfirmDialog from '../components/ui/ConfirmDialog';
 
 export default function HistoryPage() {
   const { paidLoans } = useLoans();
-  const { searchQuery, openLightbox, setIsAddModalOpen } = usePocketPromise();
+  const {
+    searchQuery,
+    openLightbox,
+    setIsAddModalOpen,
+    openLoanDetail,
+    reopenLoan,
+    deleteLoan,
+  } = usePocketPromise();
+  const { t } = useLanguage();
 
-  const filteredPaid = paidLoans.filter((loan) => {
-    if (!searchQuery.trim()) return true;
-    const q = searchQuery.toLowerCase();
-    const name = (loan.borrowerName || loan.debtor || '').toLowerCase();
-    return name.includes(q) || String(loan.amount || '').includes(q);
-  });
+  const [sortMode, setSortMode] = useState('newest'); // newest | amount
+  const [loanToDelete, setLoanToDelete] = useState(null);
+
+  const filteredPaid = useMemo(() => {
+    const list = paidLoans.filter((loan) => {
+      if (!searchQuery.trim()) return true;
+      const q = searchQuery.toLowerCase();
+      const name = (loan.borrowerName || loan.debtor || '').toLowerCase();
+      return name.includes(q) || String(loan.amount || '').includes(q);
+    });
+
+    return [...list].sort((a, b) => {
+      if (sortMode === 'amount') return Number(b.amount || 0) - Number(a.amount || 0);
+      return new Date(b.repaidAt || b.paidAt || b.createdAt || 0) - new Date(a.repaidAt || a.paidAt || a.createdAt || 0);
+    });
+  }, [paidLoans, searchQuery, sortMode]);
 
   const totalRecovered = filteredPaid.reduce((sum, l) => sum + Number(l.amount || 0), 0);
 
+  const handleExport = () => {
+    if (exportLoansToCsv(filteredPaid, 'pocketpromise-history.csv')) {
+      toast.success(t('action.exported', { count: filteredPaid.length }));
+    }
+  };
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      {/* Summary Strip */}
+      {/* Interactive Summary Strip */}
       <div
         style={{
           display: 'grid',
@@ -26,7 +55,20 @@ export default function HistoryPage() {
           gap: '16px',
         }}
       >
-        <div className="saas-card" style={{ padding: '20px', display: 'flex', alignItems: 'center', gap: '14px' }}>
+        <button
+          type="button"
+          onClick={() => setSortMode((prev) => (prev === 'amount' ? 'newest' : 'amount'))}
+          className="saas-card-interactive"
+          style={{
+            padding: '20px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '14px',
+            textAlign: 'left',
+            cursor: 'pointer',
+            borderColor: sortMode === 'amount' ? 'var(--primary-border)' : undefined,
+          }}
+        >
           <div
             style={{
               width: '40px',
@@ -43,7 +85,7 @@ export default function HistoryPage() {
             <FiCheckCircle size={20} />
           </div>
           <div>
-            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Total Recovered</div>
+            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{t('history.totalRecovered')}</div>
             <div
               className="tabular-nums"
               style={{
@@ -56,9 +98,22 @@ export default function HistoryPage() {
               ₹{totalRecovered.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </div>
           </div>
-        </div>
+        </button>
 
-        <div className="saas-card" style={{ padding: '20px', display: 'flex', alignItems: 'center', gap: '14px' }}>
+        <button
+          type="button"
+          onClick={() => setSortMode('newest')}
+          className="saas-card-interactive"
+          style={{
+            padding: '20px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '14px',
+            textAlign: 'left',
+            cursor: 'pointer',
+            borderColor: sortMode === 'newest' ? 'var(--primary-border)' : undefined,
+          }}
+        >
           <div
             style={{
               width: '40px',
@@ -75,7 +130,7 @@ export default function HistoryPage() {
             <FiClock size={20} />
           </div>
           <div>
-            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Settled Transactions</div>
+            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{t('history.settledCount')}</div>
             <div
               className="tabular-nums"
               style={{
@@ -88,26 +143,60 @@ export default function HistoryPage() {
               {filteredPaid.length}
             </div>
           </div>
-        </div>
+        </button>
       </div>
 
       {/* Settled Records */}
       <section className="saas-card" style={{ padding: '20px 22px' }}>
-        <div style={{ marginBottom: '16px' }}>
-          <h2
-            style={{
-              fontSize: '1rem',
-              fontWeight: 600,
-              fontFamily: 'var(--font-display)',
-              color: 'var(--text-primary)',
-              margin: 0,
-            }}
-          >
-            Completed Repayments
-          </h2>
-          <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-            Archive of loans marked as repaid
-          </p>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '12px',
+            flexWrap: 'wrap',
+            marginBottom: '16px',
+          }}
+        >
+          <div>
+            <h2
+              style={{
+                fontSize: '1rem',
+                fontWeight: 600,
+                fontFamily: 'var(--font-display)',
+                color: 'var(--text-primary)',
+                margin: 0,
+              }}
+            >
+              {t('history.completedTitle')}
+            </h2>
+            <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+              {t('history.completedDesc')}
+            </p>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              onClick={() => setSortMode((p) => (p === 'newest' ? 'amount' : 'newest'))}
+              className="saas-btn saas-btn-secondary"
+              style={{ minHeight: '32px', padding: '4px 10px', fontSize: '0.78rem' }}
+            >
+              {sortMode === 'amount' ? t('history.sortAmount') : t('history.sortNewest')}
+            </button>
+
+            {filteredPaid.length > 0 && (
+              <button
+                type="button"
+                onClick={handleExport}
+                className="saas-btn saas-btn-secondary"
+                style={{ minHeight: '32px', padding: '4px 10px', fontSize: '0.78rem' }}
+              >
+                <FiDownload size={13} />
+                {t('action.exportCsv')}
+              </button>
+            )}
+          </div>
         </div>
 
         {filteredPaid.length === 0 ? (
@@ -128,17 +217,17 @@ export default function HistoryPage() {
               <FiInbox size={20} />
             </div>
             <div style={{ fontSize: '0.95rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px' }}>
-              No settled repayments yet
+              {t('history.emptyTitle')}
             </div>
             <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginBottom: '16px' }}>
-              Loans marked as Repaid from the dashboard appear here automatically.
+              {t('history.emptyDesc')}
             </p>
             <button
               type="button"
               onClick={() => setIsAddModalOpen(true)}
               className="saas-btn saas-btn-secondary"
             >
-              Record a New Loan
+              {t('history.recordNew')}
             </button>
           </div>
         ) : (
@@ -162,7 +251,20 @@ export default function HistoryPage() {
                     flexWrap: 'wrap',
                   }}
                 >
-                  <div style={{ minWidth: 0 }}>
+                  <button
+                    type="button"
+                    onClick={() => openLoanDetail(loan)}
+                    title={t('detail.clickToInspect')}
+                    style={{
+                      minWidth: 0,
+                      flex: 1,
+                      background: 'transparent',
+                      border: 'none',
+                      padding: 0,
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                    }}
+                  >
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                       <span style={{ fontSize: '0.94rem', fontWeight: 600, color: 'var(--text-primary)' }}>
                         {name}
@@ -178,7 +280,7 @@ export default function HistoryPage() {
                           fontWeight: 600,
                         }}
                       >
-                        Repaid
+                        {t('charts.repaid')}
                       </span>
                     </div>
 
@@ -195,22 +297,22 @@ export default function HistoryPage() {
                     >
                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
                         <FiCalendar size={12} />
-                        Promised: {promisedDate ? dayjs(promisedDate).format('DD MMM YYYY') : 'Not set'}
+                        {t('history.promised')}: {promisedDate ? dayjs(promisedDate).format('DD MMM YYYY') : 'Not set'}
                       </span>
                       {settledDate && (
                         <span>
-                          Settled: {dayjs(settledDate).format('DD MMM YYYY')}
+                          {t('history.settled')}: {dayjs(settledDate).format('DD MMM YYYY')}
                         </span>
                       )}
                       {remindersSent > 0 && (
                         <span>
-                          {remindersSent} reminder{remindersSent === 1 ? '' : 's'} logged
+                          {remindersSent} reminder{remindersSent === 1 ? '' : 's'}
                         </span>
                       )}
                     </div>
-                  </div>
+                  </button>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                     {loan.imageUrls && loan.imageUrls.length > 0 && (
                       <button
                         type="button"
@@ -219,9 +321,32 @@ export default function HistoryPage() {
                         style={{ minHeight: '32px', padding: '5px 10px', fontSize: '0.78rem' }}
                       >
                         <FiImage size={13} />
-                        Proof ({loan.imageUrls.length})
+                        {t('table.btn.proof', { count: loan.imageUrls.length })}
                       </button>
                     )}
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        reopenLoan(loan.id);
+                        toast.success(t('action.reopened'));
+                      }}
+                      className="saas-btn saas-btn-secondary"
+                      style={{ minHeight: '32px', padding: '5px 10px', fontSize: '0.78rem' }}
+                    >
+                      <FiRotateCcw size={13} />
+                      {t('action.reopen')}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setLoanToDelete(loan)}
+                      aria-label={`Delete ${name}`}
+                      className="saas-btn saas-btn-danger"
+                      style={{ minHeight: '32px', padding: '5px 8px' }}
+                    >
+                      <FiTrash2 size={13} />
+                    </button>
 
                     <span
                       className="tabular-nums"
@@ -230,6 +355,7 @@ export default function HistoryPage() {
                         fontWeight: 700,
                         fontFamily: 'var(--font-display)',
                         color: 'var(--success)',
+                        marginLeft: '4px',
                       }}
                     >
                       ₹{Number(loan.amount || 0).toLocaleString('en-IN')}
@@ -241,6 +367,25 @@ export default function HistoryPage() {
           </div>
         )}
       </section>
+
+      <ConfirmDialog
+        isOpen={Boolean(loanToDelete)}
+        title={t('table.deleteTitle')}
+        message={
+          loanToDelete
+            ? `This will permanently remove ${loanToDelete.debtor || loanToDelete.borrowerName}'s settled record.`
+            : ''
+        }
+        confirmLabel={t('table.deleteConfirm')}
+        cancelLabel={t('table.deleteKeep')}
+        variant="danger"
+        onConfirm={() => {
+          deleteLoan(loanToDelete.id);
+          setLoanToDelete(null);
+          toast('Loan record deleted');
+        }}
+        onCancel={() => setLoanToDelete(null)}
+      />
     </div>
   );
 }

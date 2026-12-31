@@ -15,22 +15,24 @@ import {
 import toast from 'react-hot-toast';
 import { usePocketPromise } from '../../context/PocketPromiseContext';
 import { useTheme } from '../../context/ThemeContext';
+import { useLanguage } from '../../context/LanguageContext';
 
 const PAGE_TITLES = {
-  '/history': { title: 'Transaction History', subtitle: 'Settled loans and repayment archive' },
-  '/settings': { title: 'Settings', subtitle: 'Account profile, appearance, and reminder preferences' },
+  '/history': { titleKey: 'nav.history', subtitleKey: 'header.subtitle.history' },
+  '/settings': { titleKey: 'nav.settings', subtitleKey: 'header.subtitle.settings' },
 };
 
 const TAB_TITLES = {
-  dashboard: { title: 'Dashboard', subtitle: 'Track lent money, recovery progress, and active reminders' },
-  debtors: { title: 'Debtors & Loans', subtitle: 'All recorded borrower promises and balances' },
-  reminders: { title: 'Active Reminders', subtitle: 'Pending and overdue promises requiring follow-up' },
-  analytics: { title: 'Analytics', subtitle: 'Cash flow, repayment distribution, and overdue aging' },
+  dashboard: { titleKey: 'nav.overview', subtitleKey: 'header.subtitle.dashboard' },
+  debtors: { titleKey: 'nav.debtors', subtitleKey: 'header.subtitle.debtors' },
+  reminders: { titleKey: 'nav.reminders', subtitleKey: 'header.subtitle.reminders' },
+  analytics: { titleKey: 'nav.analytics', subtitleKey: 'header.subtitle.analytics' },
 };
 
 export default function HeaderBar({ sidebarOpen = true, onToggleSidebar }) {
   const { user } = useUser();
   const { theme, toggleTheme } = useTheme();
+  const { t } = useLanguage();
   const location = useLocation();
   const {
     allLoans,
@@ -123,9 +125,9 @@ export default function HeaderBar({ sidebarOpen = true, onToggleSidebar }) {
             >
               {location.pathname === '/' || location.pathname === '/dashboard'
                 ? activeTab === 'dashboard'
-                  ? `Welcome back, ${userName}`
-                  : headerMeta.title
-                : headerMeta.title}
+                  ? t('header.welcome', { name: userName })
+                  : t(headerMeta.titleKey)
+                : t(headerMeta.titleKey)}
             </h1>
             <p
               style={{
@@ -134,7 +136,7 @@ export default function HeaderBar({ sidebarOpen = true, onToggleSidebar }) {
                 marginTop: '2px',
               }}
             >
-              {headerMeta.subtitle}
+              {t(headerMeta.subtitleKey)}
             </p>
           </div>
         </div>
@@ -161,8 +163,8 @@ export default function HeaderBar({ sidebarOpen = true, onToggleSidebar }) {
               />
               <input
                 type="search"
-                aria-label="Search loans"
-                placeholder="Search debtor or amount..."
+                aria-label={t('header.searchPlaceholder')}
+                placeholder={t('header.searchPlaceholder')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="saas-input"
@@ -275,7 +277,7 @@ export default function HeaderBar({ sidebarOpen = true, onToggleSidebar }) {
                   }}
                 >
                   <span style={{ fontSize: '0.875rem', fontWeight: 600 }}>
-                    Pending Follow-ups ({pendingLoans.length})
+                    {t('header.pendingFollowups', { count: pendingLoans.length })}
                   </span>
                   <button
                     type="button"
@@ -291,7 +293,7 @@ export default function HeaderBar({ sidebarOpen = true, onToggleSidebar }) {
                 <div style={{ maxHeight: '300px', overflowY: 'auto' }}>
                   {pendingLoans.length === 0 ? (
                     <div style={{ padding: '24px 16px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.84rem' }}>
-                      No pending reminders right now.
+                      {t('header.noPending')}
                     </div>
                   ) : (
                     pendingLoans.slice(0, 6).map((loan) => {
@@ -322,7 +324,7 @@ export default function HeaderBar({ sidebarOpen = true, onToggleSidebar }) {
                               {loan.debtor}
                             </div>
                             <div style={{ fontSize: '0.75rem', color: isOverdue ? 'var(--warning)' : 'var(--text-muted)' }}>
-                              ₹{Number(loan.amount || 0).toLocaleString('en-IN')} · Due {loan.dueDateDisplay || loan.dueDate}
+                              ₹{Number(loan.amount || 0).toLocaleString('en-IN')} · {t('header.due')} {loan.dueDateDisplay || loan.dueDate}
                             </div>
                           </div>
 
@@ -371,7 +373,7 @@ export default function HeaderBar({ sidebarOpen = true, onToggleSidebar }) {
             style={{ minHeight: '38px' }}
           >
             <FiPlus size={16} />
-            <span>Add New Loan</span>
+            <span>{t('header.addLoan')}</span>
           </button>
         </div>
       </div>
