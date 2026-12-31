@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   FiX,
   FiEdit2,
@@ -11,13 +11,42 @@ import {
   FiCalendar,
   FiSave,
   FiArrowDownLeft,
+  FiUploadCloud,
+  FiEye,
+  FiLoader,
 } from 'react-icons/fi';
 import dayjs from 'dayjs';
 import toast from 'react-hot-toast';
 import { usePocketPromise } from '../../context/PocketPromiseContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { compressImage } from '../../lib/imageCompressor';
+import { uploadLoanImages } from '../../lib/firebaseStorage';
+import {
+  MAX_NOTES_LENGTH,
+  MAX_PROOF_COUNT,
+  MOBILE_DIGIT_LENGTH,
+  isPastDueDate,
+  sanitizeMobileInput,
+  validateAmount,
+  validateDebtor,
+  validateDueDate,
+  validateEmail,
+  validateLoanForm,
+  validateNotes,
+  validatePhone,
+  validateProofFiles,
+} from '../../lib/loanValidation';
 import NativeDialog from '../ui/NativeDialog';
 import ConfirmDialog from '../ui/ConfirmDialog';
+
+const EDIT_FIELD_IDS = {
+  debtor: 'edit-debtor',
+  amount: 'edit-amount',
+  dueDate: 'edit-due',
+  phone: 'edit-phone',
+  email: 'edit-email',
+  notes: 'edit-notes',
+};
 
 export default function LoanDetailModal() {
   const {
@@ -33,9 +62,16 @@ export default function LoanDetailModal() {
     openLightbox,
   } = usePocketPromise();
   const { t } = useLanguage();
+  const editFileInputRef = useRef(null);
 
   const [isEditing, setIsEditing] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [isCompressing, setIsCompressing] = useState(false);
+  const [editProofs, setEditProofs] = useState([]);
+  const [editErrors, setEditErrors] = useState({});
+  const [editTouched, setEditTouched] = useState({});
+  const [editProofError, setEditProofError] = useState(null);
   const [form, setForm] = useState({
     debtor: '',
     amount: '',
@@ -49,14 +85,26 @@ export default function LoanDetailModal() {
     if (!selectedLoan) {
       setIsEditing(false);
       setConfirmDeleteOpen(false);
+      setEditErrors({});
+      setEditTouched({});
+      setEditProofError(null);
+      setEditProofs([]);
       return;
     }
     setIsEditing(false);
+    setEditErrors({});
+    setEditTouched({});
+    setEditProofError(null);
+    setEditProofs(
+      Array.isArray(selectedLoan.imageUrls)
+        ? selectedLoan.imageUrls.map((url, idx) => ({ id: `existing-${idx}`, url, isExisting: true }))
+        : []
+    );
     setForm({
       debtor: selectedLoan.debtor || selectedLoan.borrowerName || '',
       amount: String(selectedLoan.amount ?? ''),
       dueDate: selectedLoan.dueDate || selectedLoan.promiseDate || '',
-      phone: selectedLoan.phone || selectedLoan.borrowerPhone || '',
+      phone: sanitizeMobileInput(selectedLoan.phone || selectedLoan.borrowerPhone || ''),
       email: selectedLoan.email || selectedLoan.borrowerEmail || '',
       notes: selectedLoan.notes || '',
     });
@@ -68,22 +116,119 @@ export default function LoanDetailModal() {
   const settledAt = selectedLoan.repaidAt || selectedLoan.paidAt;
   const remindersSent = selectedLoan.remindersCount ?? selectedLoan.reminderCount ?? 0;
 
+  const validateSingleEditField = (field, value) => {
+    let err = null;
+    if (field === 'debtor') err = validateDebtor(value);
+    else if (field === 'amount') err = validateAmount(value);
+    else if (field === 'dueDate') err = validateDueDate(value);
+    else if (field === 'phone') err = validatePhone(value);
+    else if (field === 'email') err = validateEmail(value);
+    else if (field === 'notes') err = validateNotes(value);
+
+    setEditErrors((prev) => {
+      if (!err && !prev[field]) return prev;
+      const next = { ...prev };
+      if (err) next[field] = err;
+      else delete next[field];
+      return next;
+    });
+  };
+
+  const handleEditChange = (field, value) => {
+    setForm((p) => ({ ...p, [field]: value }));
+    if (editTouched[field] || editErrors[field]) {
+      validateSingleEditField(field, value);
+    }
+  };
+
+  const handleEditBlur = (field, value) => {
+    setEditTouched((prev) => ({ ...prev, [field]: true }));
+    validateSingleEditField(field, value);
+  };
+
+  const handleEditFileChange = async (e) => {
+    const selectedFiles = Array.from(e.target.files || []);
+    if (selectedFiles.length === 0) return;
+
+    const { validFiles, error } = validateProofFiles(selectedFiles, editProofs.length);
+    if (error) {
+      setEditProofError(error);
+      toast.error(t(error.key, error.params));
+      if (validFiles.length === 0) {
+        if (editFileInputRef.current) editFileInputRef.current.value = '';
+        return;
+      }
+    } else {
+      setEditProofError(null);
+    }
+
+    setIsCompressing(true);
+    try {
+      const compressed = await Promise.all(
+        validFiles.map(async (file) => {
+          const res = await compressImage(file, { maxWidth: 1200, maxHeight: 1200, quality: 0.72 });
+          return {
+            ...res,
+            id: `new-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            name: file.name,
+            url: res.dataUrl,
+            isExisting: false,
+          };
+        })
+      );
+      setEditProofs((prev) => [...prev, ...compressed].slice(0, MAX_PROOF_COUNT));
+    } catch (err) {
+      console.error('Compression error:', err);
+      toast.error('Failed to compress selected images.');
+    } finally {
+      setIsCompressing(false);
+      if (editFileInputRef.current) editFileInputRef.current.value = '';
+    }
+  };
+
   const handleSaveEdit = async (e) => {
     e.preventDefault();
-    if (!form.debtor.trim() || !form.amount || !form.dueDate) {
-      toast.error('Debtor, Amount, and Due Date are required.');
+    const validation = validateLoanForm(form, { checkChannels: false });
+    if (!validation.isValid) {
+      setEditErrors(validation.errors);
+      setEditTouched({
+        debtor: true,
+        amount: true,
+        dueDate: true,
+        phone: true,
+        email: true,
+        notes: true,
+      });
+      toast.error(t('validation.fixErrors'));
+      const focusId = EDIT_FIELD_IDS[validation.firstErrorField];
+      if (focusId) document.getElementById(focusId)?.focus();
       return;
     }
-    await updateLoan(selectedLoan.id, {
-      debtor: form.debtor.trim(),
-      amount: Number(form.amount),
-      dueDate: form.dueDate,
-      phone: form.phone.trim(),
-      email: form.email.trim(),
-      notes: form.notes.trim(),
-    });
-    toast.success(t('action.updated'));
-    setIsEditing(false);
+
+    setIsSaving(true);
+    try {
+      const existingUrls = editProofs.filter((p) => p.isExisting && p.url).map((p) => p.url);
+      const pendingNew = editProofs.filter((p) => !p.isExisting);
+      const uploadedNew =
+        pendingNew.length > 0 ? await uploadLoanImages(pendingNew, selectedLoan.id) : [];
+
+      await updateLoan(selectedLoan.id, {
+        debtor: form.debtor.trim(),
+        amount: Number(form.amount),
+        dueDate: form.dueDate,
+        phone: form.phone.trim(),
+        email: form.email.trim(),
+        notes: form.notes.trim(),
+        imageUrls: [...existingUrls, ...uploadedNew],
+      });
+      toast.success(t('action.updated'));
+      setIsEditing(false);
+    } catch (err) {
+      console.error(err);
+      toast.error('Failed to update loan details.');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -164,54 +309,80 @@ export default function LoanDetailModal() {
         </div>
 
         {isEditing ? (
-          <form onSubmit={handleSaveEdit} style={{ padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <form noValidate onSubmit={handleSaveEdit} style={{ padding: 'clamp(16px, 3vw, 24px)', display: 'flex', flexDirection: 'column', gap: '14px' }}>
             <div>
               <label htmlFor="edit-debtor" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 500, color: 'var(--text-secondary)', marginBottom: '5px' }}>
-                {t('modal.debtorName')}
+                {t('modal.debtorName')} <span style={{ color: 'var(--danger)' }}>*</span>
               </label>
               <input
                 id="edit-debtor"
                 type="text"
-                required
+                maxLength={80}
+                aria-invalid={Boolean(editErrors.debtor)}
+                aria-describedby={editErrors.debtor ? 'edit-debtor-error' : undefined}
                 value={form.debtor}
-                onChange={(e) => setForm((p) => ({ ...p, debtor: e.target.value }))}
+                onChange={(e) => handleEditChange('debtor', e.target.value)}
+                onBlur={(e) => handleEditBlur('debtor', e.target.value)}
                 className="saas-input"
               />
+              {editErrors.debtor && (
+                <p id="edit-debtor-error" role="alert" className="field-error">
+                  {t(editErrors.debtor.key, editErrors.debtor.params)}
+                </p>
+              )}
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(180px, 100%), 1fr))', gap: '12px' }}>
               <div>
                 <label htmlFor="edit-amount" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 500, color: 'var(--text-secondary)', marginBottom: '5px' }}>
-                  {t('modal.amountInr')}
+                  {t('modal.amountInr')} <span style={{ color: 'var(--danger)' }}>*</span>
                 </label>
                 <input
                   id="edit-amount"
                   type="number"
+                  inputMode="decimal"
                   step="any"
                   min="1"
-                  required
+                  aria-invalid={Boolean(editErrors.amount)}
+                  aria-describedby={editErrors.amount ? 'edit-amount-error' : undefined}
                   value={form.amount}
-                  onChange={(e) => setForm((p) => ({ ...p, amount: e.target.value }))}
+                  onChange={(e) => handleEditChange('amount', e.target.value)}
+                  onBlur={(e) => handleEditBlur('amount', e.target.value)}
                   className="saas-input tabular-nums"
                 />
+                {editErrors.amount && (
+                  <p id="edit-amount-error" role="alert" className="field-error">
+                    {t(editErrors.amount.key, editErrors.amount.params)}
+                  </p>
+                )}
               </div>
 
               <div>
                 <label htmlFor="edit-due" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 500, color: 'var(--text-secondary)', marginBottom: '5px' }}>
-                  {t('modal.dueDate')}
+                  {t('modal.dueDate')} <span style={{ color: 'var(--danger)' }}>*</span>
                 </label>
                 <input
                   id="edit-due"
                   type="date"
-                  required
+                  aria-invalid={Boolean(editErrors.dueDate)}
+                  aria-describedby={editErrors.dueDate ? 'edit-due-error' : undefined}
                   value={form.dueDate}
-                  onChange={(e) => setForm((p) => ({ ...p, dueDate: e.target.value }))}
+                  onChange={(e) => handleEditChange('dueDate', e.target.value)}
+                  onBlur={(e) => handleEditBlur('dueDate', e.target.value)}
                   className="saas-input"
                 />
+                {editErrors.dueDate && (
+                  <p id="edit-due-error" role="alert" className="field-error">
+                    {t(editErrors.dueDate.key, editErrors.dueDate.params)}
+                  </p>
+                )}
+                {!editErrors.dueDate && form.dueDate && isPastDueDate(form.dueDate) && (
+                  <p className="field-hint">{t('validation.dueDatePastHint')}</p>
+                )}
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(180px, 100%), 1fr))', gap: '12px' }}>
               <div>
                 <label htmlFor="edit-phone" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 500, color: 'var(--text-secondary)', marginBottom: '5px' }}>
                   {t('modal.phone')}
@@ -219,10 +390,22 @@ export default function LoanDetailModal() {
                 <input
                   id="edit-phone"
                   type="tel"
+                  inputMode="numeric"
+                  maxLength={MOBILE_DIGIT_LENGTH}
+                  pattern="[0-9]{10}"
+                  placeholder="9876543210"
+                  aria-invalid={Boolean(editErrors.phone)}
+                  aria-describedby={editErrors.phone ? 'edit-phone-error' : undefined}
                   value={form.phone}
-                  onChange={(e) => setForm((p) => ({ ...p, phone: e.target.value }))}
-                  className="saas-input"
+                  onChange={(e) => handleEditChange('phone', sanitizeMobileInput(e.target.value))}
+                  onBlur={(e) => handleEditBlur('phone', e.target.value)}
+                  className="saas-input tabular-nums"
                 />
+                {editErrors.phone && (
+                  <p id="edit-phone-error" role="alert" className="field-error">
+                    {t(editErrors.phone.key, editErrors.phone.params)}
+                  </p>
+                )}
               </div>
 
               <div>
@@ -232,41 +415,147 @@ export default function LoanDetailModal() {
                 <input
                   id="edit-email"
                   type="email"
+                  aria-invalid={Boolean(editErrors.email)}
+                  aria-describedby={editErrors.email ? 'edit-email-error' : undefined}
                   value={form.email}
-                  onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))}
+                  onChange={(e) => handleEditChange('email', e.target.value)}
+                  onBlur={(e) => handleEditBlur('email', e.target.value)}
                   className="saas-input"
                 />
+                {editErrors.email && (
+                  <p id="edit-email-error" role="alert" className="field-error">
+                    {t(editErrors.email.key, editErrors.email.params)}
+                  </p>
+                )}
               </div>
             </div>
 
             <div>
-              <label htmlFor="edit-notes" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 500, color: 'var(--text-secondary)', marginBottom: '5px' }}>
-                {t('modal.notes')}
-              </label>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '5px' }}>
+                <label htmlFor="edit-notes" style={{ fontSize: '0.8rem', fontWeight: 500, color: 'var(--text-secondary)' }}>
+                  {t('modal.notes')}
+                </label>
+                <span
+                  className="tabular-nums"
+                  style={{
+                    fontSize: '0.72rem',
+                    color: form.notes.length > MAX_NOTES_LENGTH ? 'var(--danger)' : 'var(--text-muted)',
+                  }}
+                >
+                  {form.notes.length}/{MAX_NOTES_LENGTH}
+                </span>
+              </div>
               <textarea
                 id="edit-notes"
                 rows={3}
+                maxLength={MAX_NOTES_LENGTH + 20}
+                aria-invalid={Boolean(editErrors.notes)}
+                aria-describedby={editErrors.notes ? 'edit-notes-error' : undefined}
                 value={form.notes}
-                onChange={(e) => setForm((p) => ({ ...p, notes: e.target.value }))}
+                onChange={(e) => handleEditChange('notes', e.target.value)}
+                onBlur={(e) => handleEditBlur('notes', e.target.value)}
                 className="saas-input"
                 style={{ minHeight: '84px', resize: 'vertical' }}
               />
+              {editErrors.notes && (
+                <p id="edit-notes-error" role="alert" className="field-error">
+                  {t(editErrors.notes.key, editErrors.notes.params)}
+                </p>
+              )}
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', paddingTop: '10px', borderTop: '1px solid var(--border-subtle)' }}>
-              <button type="button" onClick={() => setIsEditing(false)} className="saas-btn saas-btn-secondary">
+            {/* Proof Documents Manager in Edit Mode */}
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
+                <span style={{ fontSize: '0.8rem', fontWeight: 500, color: 'var(--text-secondary)' }}>
+                  {t('detail.proofs')} ({editProofs.length}/{MAX_PROOF_COUNT})
+                </span>
+              </div>
+              <input
+                ref={editFileInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                multiple
+                onChange={handleEditFileChange}
+                className="visually-hidden"
+                id="edit-loan-proof-files"
+              />
+              {editProofs.length > 0 && (
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '8px' }}>
+                  {editProofs.map((item, idx) => (
+                    <div
+                      key={item.id}
+                      className="saas-inset"
+                      style={{
+                        padding: '6px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                      }}
+                    >
+                      <img
+                        src={item.url}
+                        alt=""
+                        style={{ width: '48px', height: '38px', objectFit: 'cover', borderRadius: '6px' }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => openLightbox([item.url], `${form.debtor || 'Loan'} Proof ${idx + 1}`)}
+                        aria-label={t('modal.proofPreviewBtn')}
+                        className="saas-btn saas-btn-ghost"
+                        style={{ minHeight: '30px', padding: '4px 6px' }}
+                      >
+                        <FiEye size={13} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditProofs((prev) => prev.filter((p) => p.id !== item.id));
+                          setEditProofError(null);
+                        }}
+                        aria-label="Remove proof image"
+                        className="saas-btn saas-btn-danger"
+                        style={{ minHeight: '30px', padding: '4px 6px' }}
+                      >
+                        <FiTrash2 size={13} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {editProofs.length < MAX_PROOF_COUNT && (
+                <button
+                  type="button"
+                  onClick={() => editFileInputRef.current?.click()}
+                  disabled={isCompressing}
+                  className="saas-btn saas-btn-secondary"
+                  style={{ minHeight: '36px', width: '100%', borderStyle: 'dashed' }}
+                >
+                  {isCompressing ? <FiLoader size={14} className="animate-spin" /> : <FiUploadCloud size={15} />}
+                  <span>{isCompressing ? t('modal.proofDropCompressing') : t('detail.addMoreProofs')}</span>
+                </button>
+              )}
+              {editProofError && (
+                <p role="alert" className="field-error">
+                  {t(editProofError.key, editProofError.params)}
+                </p>
+              )}
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', flexWrap: 'wrap', paddingTop: '10px', borderTop: '1px solid var(--border-subtle)' }}>
+              <button type="button" onClick={() => setIsEditing(false)} disabled={isSaving} className="saas-btn saas-btn-secondary">
                 {t('modal.cancel')}
               </button>
-              <button type="submit" className="saas-btn saas-btn-primary">
+              <button type="submit" disabled={isSaving || isCompressing} className="saas-btn saas-btn-primary">
                 <FiSave size={15} />
-                {t('action.saveChanges')}
+                {isSaving ? t('modal.saving') : t('action.saveChanges')}
               </button>
             </div>
           </form>
         ) : (
-          <div style={{ padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <div style={{ padding: 'clamp(16px, 3vw, 24px)', display: 'flex', flexDirection: 'column', gap: '16px' }}>
             {/* Key Numbers */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '10px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: '10px' }}>
               <div className="saas-inset" style={{ padding: '12px 14px' }}>
                 <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>{t('table.col.amount')}</div>
                 <div className="tabular-nums" style={{ fontSize: '1.25rem', fontWeight: 700, fontFamily: 'var(--font-display)', color: isRepaid ? 'var(--success)' : 'var(--text-primary)' }}>

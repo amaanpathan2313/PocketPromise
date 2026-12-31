@@ -68,7 +68,10 @@ function AuthPageShell({ children }) {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: 'clamp(20px, 4vw, 48px)',
+        paddingTop: 'max(clamp(20px, 4vw, 48px), env(safe-area-inset-top, 0px))',
+        paddingRight: 'max(clamp(14px, 4vw, 48px), env(safe-area-inset-right, 0px))',
+        paddingBottom: 'max(clamp(24px, 4vw, 48px), env(safe-area-inset-bottom, 0px))',
+        paddingLeft: 'max(clamp(14px, 4vw, 48px), env(safe-area-inset-left, 0px))',
         backgroundColor: '#0b0f19',
         overflow: 'hidden',
       }}
@@ -193,7 +196,7 @@ function AuthPageShell({ children }) {
         </div>
 
         {/* Right: Clerk Sign-In / Sign-Up Card */}
-        <div style={{ display: 'flex', justifyContent: 'center' }}>{children}</div>
+        <div style={{ display: 'flex', justifyContent: 'center', minWidth: 0, maxWidth: '100%' }}>{children}</div>
       </div>
     </div>
   );

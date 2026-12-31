@@ -99,7 +99,11 @@ function AppShellContent() {
             flex: 1,
             width: 'min(100%, 1440px)',
             marginInline: 'auto',
-            padding: '24px clamp(16px, 2.5vw, 32px) 40px',
+            paddingTop: 'clamp(16px, 2.5vw, 24px)',
+            paddingLeft: 'max(clamp(12px, 2.5vw, 32px), env(safe-area-inset-left, 0px))',
+            paddingRight: 'max(clamp(12px, 2.5vw, 32px), env(safe-area-inset-right, 0px))',
+            paddingBottom: 'calc(40px + env(safe-area-inset-bottom, 0px))',
+            minWidth: 0,
           }}
         >
           <Outlet />

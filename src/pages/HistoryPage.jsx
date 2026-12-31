@@ -57,7 +57,7 @@ export default function HistoryPage() {
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))',
           gap: '16px',
         }}
       >
@@ -153,7 +153,7 @@ export default function HistoryPage() {
       </div>
 
       {/* Settled Records */}
-      <section className="saas-card" style={{ padding: '20px 22px' }}>
+      <section className="saas-card" style={{ padding: 'clamp(14px, 3vw, 22px)' }}>
         <div
           style={{
             display: 'flex',

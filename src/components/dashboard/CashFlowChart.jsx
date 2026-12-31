@@ -125,11 +125,12 @@ export default function CashFlowChart() {
     <section
       className="saas-card"
       style={{
-        padding: '22px',
+        padding: 'clamp(16px, 3vw, 22px)',
         display: 'flex',
         flexDirection: 'column',
         height: '100%',
         minHeight: '340px',
+        minWidth: 0,
       }}
     >
       <div

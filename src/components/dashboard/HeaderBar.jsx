@@ -75,29 +75,10 @@ export default function HeaderBar({ sidebarOpen = true, onToggleSidebar }) {
   );
 
   return (
-    <header
-      style={{
-        position: 'sticky',
-        top: 0,
-        zIndex: 30,
-        backgroundColor: 'var(--bg-canvas)',
-        borderBottom: '1px solid var(--border-subtle)',
-        padding: '14px clamp(16px, 2.5vw, 32px)',
-      }}
-    >
-      <div
-        style={{
-          width: 'min(100%, 1440px)',
-          marginInline: 'auto',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '16px',
-          flexWrap: 'wrap',
-        }}
-      >
+    <header className="header-bar">
+      <div className="header-bar-inner">
         {/* Left: Sidebar Toggle + Title */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0, flex: '1 1 200px' }}>
           <button
             type="button"
             onClick={onToggleSidebar}
@@ -105,8 +86,7 @@ export default function HeaderBar({ sidebarOpen = true, onToggleSidebar }) {
             aria-expanded={sidebarOpen}
             aria-label={sidebarOpen ? 'Close navigation menu' : 'Open navigation menu'}
             title={sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
-            className="saas-btn saas-btn-secondary"
-            style={{ minHeight: '38px', padding: '8px' }}
+            className="saas-btn saas-btn-secondary saas-icon-btn"
           >
             <FiMenu size={18} />
           </button>
@@ -142,15 +122,8 @@ export default function HeaderBar({ sidebarOpen = true, onToggleSidebar }) {
         </div>
 
         {/* Right: Search, Theme, Notifications, Primary CTA */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '10px',
-            flexWrap: 'wrap',
-          }}
-        >
-          <search>
+        <div className="header-controls">
+          <search className="header-search-wrap">
             <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
               <FiSearch
                 size={15}
@@ -167,13 +140,10 @@ export default function HeaderBar({ sidebarOpen = true, onToggleSidebar }) {
                 placeholder={t('header.searchPlaceholder')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="saas-input"
+                className="saas-input header-search-input"
                 style={{
-                  minHeight: '38px',
                   paddingLeft: '36px',
                   paddingRight: searchQuery ? '32px' : '12px',
-                  width: 'clamp(180px, 20vw, 240px)',
-                  fontSize: '0.875rem',
                 }}
               />
               {searchQuery && (
@@ -205,8 +175,7 @@ export default function HeaderBar({ sidebarOpen = true, onToggleSidebar }) {
             onClick={toggleTheme}
             aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
             title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
-            className="saas-btn saas-btn-secondary"
-            style={{ minHeight: '38px', width: '38px', padding: 0 }}
+            className="saas-btn saas-btn-secondary saas-icon-btn"
           >
             {theme === 'dark' ? <FiSun size={16} /> : <FiMoon size={16} />}
           </button>
@@ -220,8 +189,8 @@ export default function HeaderBar({ sidebarOpen = true, onToggleSidebar }) {
               aria-controls="header-reminders-popover"
               aria-label={`Active reminders (${activeRemindersCount})`}
               title="Active reminders"
-              className="saas-btn saas-btn-secondary"
-              style={{ minHeight: '38px', width: '38px', padding: 0, position: 'relative' }}
+              className="saas-btn saas-btn-secondary saas-icon-btn"
+              style={{ position: 'relative' }}
             >
               <FiBell size={16} />
               {activeRemindersCount > 0 && (
@@ -255,17 +224,7 @@ export default function HeaderBar({ sidebarOpen = true, onToggleSidebar }) {
                 id="header-reminders-popover"
                 role="region"
                 aria-label="Pending reminders"
-                className="saas-card"
-                style={{
-                  position: 'absolute',
-                  right: 0,
-                  top: 'calc(100% + 8px)',
-                  width: 'min(92vw, 340px)',
-                  backgroundColor: 'var(--bg-elevated)',
-                  boxShadow: 'var(--shadow-strong)',
-                  zIndex: 60,
-                  overflow: 'hidden',
-                }}
+                className="saas-card reminders-popover"
               >
                 <div
                   style={{
@@ -369,8 +328,7 @@ export default function HeaderBar({ sidebarOpen = true, onToggleSidebar }) {
           <button
             type="button"
             onClick={() => setIsAddModalOpen(true)}
-            className="saas-btn saas-btn-primary"
-            style={{ minHeight: '38px' }}
+            className="saas-btn saas-btn-primary header-cta"
           >
             <FiPlus size={16} />
             <span>{t('header.addLoan')}</span>

@@ -67,7 +67,7 @@ export default function RepaymentStatusChart() {
   };
 
   return (
-    <section className="saas-card" style={{ padding: '20px' }}>
+    <section className="saas-card" style={{ padding: 'clamp(16px, 3vw, 20px)', minWidth: 0 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px', gap: '8px' }}>
         <h2
           style={{
@@ -120,7 +120,7 @@ export default function RepaymentStatusChart() {
           </span>
         </button>
       ) : (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '16px', flexWrap: 'wrap' }}>
           <div style={{ width: '128px', height: '128px', flexShrink: 0 }}>
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
@@ -149,7 +149,7 @@ export default function RepaymentStatusChart() {
             </ResponsiveContainer>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', flex: 1 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', flex: '1 1 160px', minWidth: 0 }}>
             {statusData.map((item) => {
               const active = statusFilter === item.filter;
               return (

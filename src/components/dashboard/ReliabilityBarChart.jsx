@@ -86,7 +86,7 @@ export default function ReliabilityBarChart() {
   };
 
   return (
-    <section className="saas-card" style={{ padding: '20px' }}>
+    <section className="saas-card" style={{ padding: 'clamp(16px, 3vw, 20px)', minWidth: 0 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px', gap: '8px' }}>
         <h2
           style={{

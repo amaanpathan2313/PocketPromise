@@ -74,20 +74,10 @@ export default function NativeDialog({
       aria-labelledby={labelledBy}
       aria-label={!labelledBy ? ariaLabel : undefined}
       closedby={preventBackdropClose ? 'none' : 'any'}
-      style={{
-        margin: 'auto',
-        padding: 0,
-        width: `min(calc(100% - 24px), ${maxWidth})`,
-        maxHeight: '90dvh',
-        border: '1px solid var(--border-subtle)',
-        borderRadius: 'var(--radius-xl)',
-        backgroundColor: 'var(--bg-surface)',
-        color: 'var(--text-primary)',
-        boxShadow: 'var(--shadow-strong)',
-        overflow: 'hidden',
-      }}
+      className="saas-dialog"
+      style={{ '--dialog-max-width': maxWidth }}
     >
-      <div style={{ maxHeight: '90dvh', overflowY: 'auto' }}>{children}</div>
+      <div className="saas-dialog-scroll">{children}</div>
     </dialog>
   );
 }

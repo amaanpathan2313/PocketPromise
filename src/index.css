@@ -136,6 +136,8 @@ html.light {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     scroll-behavior: smooth;
+    scroll-padding-top: calc(4.75rem + env(safe-area-inset-top, 0px));
+    scroll-padding-bottom: calc(2rem + env(safe-area-inset-bottom, 0px));
   }
 
   body {
@@ -144,7 +146,39 @@ html.light {
     background-color: var(--bg-canvas);
     color: var(--text-primary);
     line-height: 1.5;
-    overflow-x: hidden;
+    overflow-wrap: break-word;
+  }
+
+  :where(h1, h2, h3) {
+    text-wrap: balance;
+  }
+
+  :where(p, li) {
+    text-wrap: pretty;
+  }
+
+  :where(a, code) {
+    overflow-wrap: anywhere;
+  }
+
+  img,
+  video {
+    max-inline-size: 100%;
+    block-size: auto;
+  }
+
+  :root {
+    --target-size: 24px;
+    --btn-min-h: 40px;
+    --icon-btn-size: 38px;
+  }
+
+  @media (pointer: coarse) {
+    :root {
+      --target-size: 44px;
+      --btn-min-h: 44px;
+      --icon-btn-size: 44px;
+    }
   }
 
   #root {
@@ -249,8 +283,29 @@ html.light {
   box-shadow: 0 0 0 3px var(--focus-ring);
 }
 
-.saas-input:user-invalid {
+.saas-input:user-invalid,
+.saas-input[aria-invalid='true'] {
   border-color: var(--danger);
+}
+
+.saas-input[aria-invalid='true']:focus {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 3px var(--danger-tint);
+}
+
+.field-error {
+  margin: 5px 0 0;
+  font-size: 0.76rem;
+  font-weight: 500;
+  color: var(--danger);
+  line-height: 1.35;
+}
+
+.field-hint {
+  margin: 5px 0 0;
+  font-size: 0.75rem;
+  color: var(--warning);
+  line-height: 1.35;
 }
 
 .saas-btn {
@@ -258,7 +313,7 @@ html.light {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 40px;
+  min-height: var(--btn-min-h);
   padding: 8px 16px;
   border-radius: var(--radius-md);
   font-size: 0.875rem;
@@ -267,6 +322,12 @@ html.light {
   border: 1px solid transparent;
   transition: background-color 160ms ease, border-color 160ms ease, transform 120ms ease, opacity 160ms ease;
   text-decoration: none;
+}
+
+.saas-icon-btn {
+  min-height: var(--icon-btn-size);
+  min-width: var(--icon-btn-size);
+  padding: 0;
 }
 
 .saas-btn:active:not(:disabled) {
@@ -411,8 +472,17 @@ html.light {
 
   .debts-table tbody td:last-child {
     border-bottom: none;
-    justify-content: flex-end;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 8px;
     padding-top: 12px;
+    text-align: left;
+    white-space: normal !important;
+  }
+
+  .debts-table tbody td:last-child > div {
+    justify-content: flex-start !important;
   }
 
   .debts-table tbody td[data-label]::before {
@@ -421,6 +491,129 @@ html.light {
     font-weight: 600;
     color: var(--text-muted);
     text-align: left;
+  }
+}
+
+/* ========================================
+   Mobile Header, Popovers & Bottom-Sheet Modals
+   ======================================== */
+.header-bar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background-color: var(--bg-canvas);
+  border-bottom: 1px solid var(--border-subtle);
+  padding-block: max(12px, env(safe-area-inset-top, 0px)) 12px;
+  padding-inline: max(16px, clamp(16px, 2.5vw, 32px), env(safe-area-inset-left, 0px))
+    max(16px, clamp(16px, 2.5vw, 32px), env(safe-area-inset-right, 0px));
+}
+
+.header-bar-inner {
+  width: min(100%, 1440px);
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  flex-wrap: wrap;
+}
+
+.header-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-inline-size: 0;
+}
+
+.header-search-wrap {
+  min-inline-size: 0;
+}
+
+.header-search-input {
+  min-height: var(--icon-btn-size);
+  width: clamp(180px, 20vw, 240px);
+  font-size: 0.875rem;
+}
+
+.reminders-popover {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  width: min(92vw, 340px);
+  background-color: var(--bg-elevated);
+  box-shadow: var(--shadow-strong);
+  z-index: 60;
+  overflow: hidden;
+}
+
+.saas-dialog {
+  margin: auto;
+  padding: 0;
+  width: min(calc(100% - 24px), var(--dialog-max-width, 540px));
+  max-height: 90dvh;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xl);
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-strong);
+  overflow: hidden;
+}
+
+.saas-dialog-scroll {
+  max-height: 90dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+@media (width < 640px) {
+  .header-controls {
+    width: 100%;
+    gap: 8px;
+  }
+
+  .header-search-wrap {
+    order: 4;
+    flex: 1 1 100%;
+  }
+
+  .header-search-input {
+    width: 100%;
+  }
+
+  .header-cta {
+    flex: 1 1 auto;
+  }
+
+  .reminders-popover {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    top: calc(env(safe-area-inset-top, 0px) + 64px);
+    width: auto;
+    max-width: 420px;
+    margin-inline: auto;
+  }
+
+  .saas-dialog {
+    width: 100%;
+    max-width: 100%;
+    margin: auto auto 0 auto;
+    max-height: 92dvh;
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+    border-bottom: none;
+  }
+
+  .saas-dialog-scroll {
+    max-height: 92dvh;
+    padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (pointer: coarse) {
+  .debts-table tbody td:last-child .saas-btn {
+    min-height: 40px;
+    padding: 7px 12px;
   }
 }
 }

@@ -92,7 +92,7 @@ export default function DashboardPage() {
 
       {/* 2A. Debtors Directory Panel (when Debtors & Loans tab is active) */}
       {activeTab === 'debtors' && borrowerSummaries.length > 0 && (
-        <section className="saas-card" style={{ padding: '20px 22px' }}>
+        <section className="saas-card" style={{ padding: 'clamp(14px, 3vw, 22px)' }}>
           <div style={{ marginBottom: '14px' }}>
             <h2 style={{ fontSize: '1rem', fontWeight: 600, fontFamily: 'var(--font-display)', margin: 0 }}>
               {t('debtors.directoryTitle')}
@@ -101,7 +101,7 @@ export default function DashboardPage() {
               {t('debtors.directoryDesc')}
             </p>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: '12px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(210px, 100%), 1fr))', gap: '12px' }}>
             {borrowerSummaries.map((b) => {
               const selected = searchQuery.toLowerCase() === b.name.toLowerCase();
               return (
@@ -138,7 +138,7 @@ export default function DashboardPage() {
 
       {/* 2B. Follow-up Priority Queue (when Active Reminders tab is active) */}
       {activeTab === 'reminders' && priorityQueue.length > 0 && (
-        <section className="saas-card" style={{ padding: '20px 22px' }}>
+        <section className="saas-card" style={{ padding: 'clamp(14px, 3vw, 22px)' }}>
           <div style={{ marginBottom: '14px' }}>
             <h2 style={{ fontSize: '1rem', fontWeight: 600, fontFamily: 'var(--font-display)', margin: 0 }}>
               {t('reminders.queueTitle')}
@@ -147,7 +147,7 @@ export default function DashboardPage() {
               {t('reminders.queueDesc')}
             </p>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '12px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(260px, 100%), 1fr))', gap: '12px' }}>
             {priorityQueue.map((loan) => {
               const isOverdue = loan.dueDate && new Date(loan.dueDate) < new Date();
               return (
@@ -207,8 +207,10 @@ export default function DashboardPage() {
       {/* 3. Analytics Row */}
       {showCharts && (
         <div style={{ display: 'grid', gap: '20px' }} className="grid-cols-1 lg:grid-cols-[1.6fr_1fr]">
-          <CashFlowChart />
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          <div style={{ minWidth: 0 }}>
+            <CashFlowChart />
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', minWidth: 0 }}>
             <RepaymentStatusChart />
             <ReliabilityBarChart />
           </div>

@@ -123,14 +123,14 @@ export default function SettingsPage() {
             </div>
           </div>
 
-          <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', width: 'min(100%, 340px)' }}>
             <button
               type="button"
               onClick={() => goToDashboardFiltered('dashboard', 'active')}
               className="saas-inset"
               style={{
                 padding: '10px 14px',
-                minWidth: '130px',
+                flex: '1 1 130px',
                 textAlign: 'left',
                 cursor: 'pointer',
               }}
@@ -147,7 +147,7 @@ export default function SettingsPage() {
               className="saas-inset"
               style={{
                 padding: '10px 14px',
-                minWidth: '130px',
+                flex: '1 1 130px',
                 textAlign: 'left',
                 cursor: 'pointer',
               }}
@@ -299,7 +299,7 @@ export default function SettingsPage() {
           {t('settings.voicePrefsDesc')}
         </p>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))', gap: '16px' }}>
           <div>
             <label
               htmlFor="pref-voice-dialect"

@@ -5,6 +5,7 @@ import { useUser } from '@clerk/clerk-react';
 import { usePocketPromise } from '../../context/PocketPromiseContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { sendReminderEmail, isEmailConfigured } from '../../lib/reminderEngine';
+import { validateEmail } from '../../lib/loanValidation';
 import templates from '../../lib/messages';
 import NativeDialog from '../ui/NativeDialog';
 
@@ -21,6 +22,7 @@ export default function SendEmailModal() {
   const [recipientEmail, setRecipientEmail] = useState('');
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
+  const [emailError, setEmailError] = useState(null);
   const [isSending, setIsSending] = useState(false);
 
   const lenderName = user?.fullName || user?.firstName || 'Lender';
@@ -32,6 +34,7 @@ export default function SendEmailModal() {
   useEffect(() => {
     if (!emailingLoan) return;
     setRecipientEmail(emailingLoan.email || emailingLoan.borrowerEmail || '');
+    setEmailError(null);
     const t = templates[selectedLang];
     setSubject(t.subject(debtorName, formattedAmount, lenderName));
     setBody(t.body(debtorName, formattedAmount, lenderName));
@@ -41,7 +44,11 @@ export default function SendEmailModal() {
     if (!isSending) closeEmail();
   };
 
-  const isValidEmail = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+  const checkRecipientEmail = (val) => {
+    const err = validateEmail(val, { required: true });
+    setEmailError(err);
+    return !err;
+  };
 
   const persistReminderUpdate = (trimmedEmail) => {
     const updates = {
@@ -59,8 +66,9 @@ export default function SendEmailModal() {
   const handleSend = async (e) => {
     e.preventDefault();
     const trimmedEmail = recipientEmail.trim();
-    if (!trimmedEmail || !isValidEmail(trimmedEmail)) {
-      toast.error('Please enter a valid recipient email address.');
+    if (!checkRecipientEmail(trimmedEmail)) {
+      const err = validateEmail(trimmedEmail, { required: true });
+      toast.error(t(err.key, err.params));
       return;
     }
 
@@ -94,8 +102,9 @@ export default function SendEmailModal() {
 
   const handleOpenMailClient = () => {
     const trimmedEmail = recipientEmail.trim();
-    if (!trimmedEmail || !isValidEmail(trimmedEmail)) {
-      toast.error('Please enter a valid email address first.');
+    if (!checkRecipientEmail(trimmedEmail)) {
+      const err = validateEmail(trimmedEmail, { required: true });
+      toast.error(t(err.key, err.params));
       return;
     }
     persistReminderUpdate(trimmedEmail);
@@ -152,7 +161,7 @@ export default function SendEmailModal() {
         </button>
       </div>
 
-      <form onSubmit={handleSend} style={{ padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+      <form noValidate onSubmit={handleSend} style={{ padding: 'clamp(16px, 3vw, 24px)', display: 'flex', flexDirection: 'column', gap: '14px' }}>
         <div>
           <label
             htmlFor="reminder-recipient-email"
@@ -163,13 +172,26 @@ export default function SendEmailModal() {
           <input
             id="reminder-recipient-email"
             type="email"
-            required
             autoComplete="email"
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            aria-invalid={Boolean(emailError)}
+            aria-describedby={emailError ? 'reminder-recipient-email-error' : undefined}
             value={recipientEmail}
-            onChange={(e) => setRecipientEmail(e.target.value)}
+            onChange={(e) => {
+              setRecipientEmail(e.target.value);
+              if (emailError) setEmailError(validateEmail(e.target.value, { required: true }));
+            }}
+            onBlur={(e) => setEmailError(validateEmail(e.target.value, { required: true }))}
             placeholder="borrower@example.com"
             className="saas-input"
           />
+          {emailError && (
+            <p id="reminder-recipient-email-error" role="alert" className="field-error">
+              {t(emailError.key, emailError.params)}
+            </p>
+          )}
         </div>
 
         <div>

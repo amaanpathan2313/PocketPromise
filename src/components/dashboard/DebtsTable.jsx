@@ -187,7 +187,7 @@ export default function DebtsTable() {
   const hasFilters = statusFilter !== 'all' || Boolean(overdueBucketFilter) || Boolean(searchQuery.trim());
 
   return (
-    <section id="debts-ledger" className="saas-card" style={{ padding: '20px 22px' }}>
+    <section id="debts-ledger" className="saas-card" style={{ padding: 'clamp(14px, 3vw, 22px)' }}>
       {/* Table Header & Filter Pills */}
       <div
         style={{
@@ -449,45 +449,73 @@ export default function DebtsTable() {
                 return (
                   <tr key={loan.id}>
                     <td>
-                      <button
-                        type="button"
-                        onClick={() => openLoanDetail(loan)}
-                        title={t('detail.clickToInspect')}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '10px',
-                          background: 'transparent',
-                          border: 'none',
-                          padding: 0,
-                          cursor: 'pointer',
-                          textAlign: 'left',
-                        }}
-                      >
-                        <img
-                          src={loan.avatar}
-                          alt={loan.debtor}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                        <button
+                          type="button"
+                          onClick={() => openLoanDetail(loan)}
+                          title={t('detail.clickToInspect')}
                           style={{
-                            width: '34px',
-                            height: '34px',
-                            borderRadius: '50%',
-                            objectFit: 'cover',
-                            backgroundColor: 'var(--bg-elevated)',
-                            border: '1px solid var(--border-subtle)',
-                            flexShrink: 0,
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '10px',
+                            background: 'transparent',
+                            border: 'none',
+                            padding: 0,
+                            cursor: 'pointer',
+                            textAlign: 'left',
+                            minWidth: 0,
                           }}
-                        />
-                        <div style={{ minWidth: 0 }}>
-                          <div style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-                            {loan.debtor}
-                          </div>
-                          {(loan.phone || loan.email) && (
-                            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                              {loan.phone || loan.email}
+                        >
+                          <img
+                            src={loan.avatar}
+                            alt={loan.debtor}
+                            style={{
+                              width: '34px',
+                              height: '34px',
+                              borderRadius: '50%',
+                              objectFit: 'cover',
+                              backgroundColor: 'var(--bg-elevated)',
+                              border: '1px solid var(--border-subtle)',
+                              flexShrink: 0,
+                            }}
+                          />
+                          <div style={{ minWidth: 0 }}>
+                            <div style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                              {loan.debtor}
                             </div>
-                          )}
-                        </div>
-                      </button>
+                            {(loan.phone || loan.email) && (
+                              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                                {loan.phone || loan.email}
+                              </div>
+                            )}
+                          </div>
+                        </button>
+
+                        {loan.imageUrls && loan.imageUrls.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => openLightbox(loan.imageUrls, `${loan.debtor}'s Proof Documents`)}
+                            title={t('table.btn.proof', { count: loan.imageUrls.length })}
+                            aria-label={`${loan.debtor} — ${t('table.btn.proof', { count: loan.imageUrls.length })}`}
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '4px',
+                              padding: '3px 8px',
+                              borderRadius: '9999px',
+                              fontSize: '0.72rem',
+                              fontWeight: 600,
+                              backgroundColor: 'var(--primary-tint)',
+                              color: 'var(--primary)',
+                              border: '1px solid var(--primary-border)',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            <FiImage size={12} />
+                            <span>{loan.imageUrls.length}</span>
+                          </button>
+                        )}
+                      </div>
                     </td>
 
                     <td
