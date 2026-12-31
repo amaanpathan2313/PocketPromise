@@ -71,6 +71,7 @@ export function PocketPromiseProvider({ children }) {
       voiceDialect: 'English (Indian Accent - Polite & Professional)',
       callFrequency: 'Every 24 Hours after Due Date',
       defaultLanguage: 'Hindi / Hinglish',
+      relationship: 'friend',
     };
   });
 

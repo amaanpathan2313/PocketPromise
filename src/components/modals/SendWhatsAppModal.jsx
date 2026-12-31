@@ -16,19 +16,20 @@ import NativeDialog from '../ui/NativeDialog';
 const MAX_WHATSAPP_MSG_LENGTH = 2000;
 
 function WhatsAppFormContent({ whatsappingLoan, onClose }) {
-  const { updateLoan, setLoans } = usePocketPromise();
+  const { updateLoan, setLoans, aiPrefs } = usePocketPromise();
   const { language, languageLabel, t } = useLanguage();
   const { user } = useUser();
 
   const lenderName = user?.fullName || user?.firstName || 'Lender';
   const debtorName = whatsappingLoan.debtor || whatsappingLoan.borrowerName || 'Friend';
   const formattedAmount = Number(whatsappingLoan.amount || 0).toLocaleString('en-IN');
+  const relationship = aiPrefs?.relationship || 'friend';
 
   const [recipientPhone, setRecipientPhone] = useState(() =>
     sanitizeMobileInput(whatsappingLoan.phone || whatsappingLoan.borrowerPhone || '')
   );
   const [message, setMessage] = useState(() =>
-    getTemplateByLanguage(language).body(debtorName, formattedAmount, lenderName)
+    getTemplateByLanguage(language).body(debtorName, formattedAmount, lenderName, relationship)
   );
   const [phoneError, setPhoneError] = useState(null);
   const [messageError, setMessageError] = useState(null);
@@ -166,7 +167,7 @@ function WhatsAppFormContent({ whatsappingLoan, onClose }) {
               color: 'var(--primary)',
             }}
           >
-            {languageLabel}
+            {languageLabel} · {t(`relationship.${relationship}`)}
           </span>
         </div>
 

@@ -10,7 +10,7 @@ import { getTemplateByLanguage } from '../../lib/messages';
 import NativeDialog from '../ui/NativeDialog';
 
 export default function SendEmailModal() {
-  const { emailingLoan, closeEmail, updateLoan, setLoans } = usePocketPromise();
+  const { emailingLoan, closeEmail, updateLoan, setLoans, aiPrefs } = usePocketPromise();
   const { language, languageLabel, t } = useLanguage();
   const { user } = useUser();
 
@@ -24,6 +24,7 @@ export default function SendEmailModal() {
   const debtorName = emailingLoan?.debtor || emailingLoan?.borrowerName || 'Friend';
   const amountNumber = Number(emailingLoan?.amount || 0);
   const formattedAmount = amountNumber.toLocaleString('en-IN');
+  const relationship = aiPrefs?.relationship || 'friend';
   const emailJsReady = isEmailConfigured();
 
   useEffect(() => {
@@ -32,8 +33,8 @@ export default function SendEmailModal() {
     setEmailError(null);
     const activeTemplate = getTemplateByLanguage(language);
     setSubject(activeTemplate.subject(debtorName, formattedAmount, lenderName));
-    setBody(activeTemplate.body(debtorName, formattedAmount, lenderName));
-  }, [emailingLoan, language, debtorName, formattedAmount, lenderName]);
+    setBody(activeTemplate.body(debtorName, formattedAmount, lenderName, relationship));
+  }, [emailingLoan, language, relationship, debtorName, formattedAmount, lenderName]);
 
   const handleClose = () => {
     if (!isSending) closeEmail();
@@ -206,7 +207,7 @@ export default function SendEmailModal() {
               color: 'var(--primary)',
             }}
           >
-            {languageLabel}
+            {languageLabel} · {t(`relationship.${relationship}`)}
           </span>
         </div>
 

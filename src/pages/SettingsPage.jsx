@@ -12,6 +12,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { sendReminderEmail } from '../lib/reminderEngine';
 import { validateEmail } from '../lib/loanValidation';
 import { rtdb, ref, get } from '../lib/firebase';
+import { RELATIONSHIP_OPTIONS } from '../lib/messages';
 
 export default function SettingsPage() {
   const navigate = useNavigate();
@@ -394,6 +395,30 @@ export default function SettingsPage() {
               <option value="Every 3 Hours on Due Date">Every 3 Hours on Due Date</option>
               <option value="Gentle 3-Day Interval">Gentle 3-Day Interval</option>
             </select>
+          </div>
+
+          <div>
+            <label
+              htmlFor="pref-relationship"
+              style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 500, color: 'var(--text-secondary)', marginBottom: '6px' }}
+            >
+              {t('settings.relationshipLabel')}
+            </label>
+            <select
+              id="pref-relationship"
+              value={aiPrefs.relationship || 'friend'}
+              onChange={(e) => handlePrefChange('relationship', e.target.value)}
+              className="saas-input"
+            >
+              {RELATIONSHIP_OPTIONS.map((opt) => (
+                <option key={opt.id} value={opt.id}>
+                  {t(opt.labelKey)}
+                </option>
+              ))}
+            </select>
+            <p style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: '5px' }}>
+              {t('settings.relationshipHint')}
+            </p>
           </div>
         </div>
       </section>

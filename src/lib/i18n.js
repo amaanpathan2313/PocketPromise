@@ -275,6 +275,13 @@ export const TRANSLATIONS = {
     'call.stopVoice': 'Stop voice preview',
     'call.speaking': 'Speaking in {lang}...',
     'call.unsupported': 'Speech preview is not supported in this browser.',
+    'settings.relationshipLabel': 'Your Relationship with Borrower',
+    'settings.relationshipHint': 'Customizes the opening greeting in Email & WhatsApp messages',
+    'relationship.friend': 'Friend',
+    'relationship.family': 'Family / Relative',
+    'relationship.colleague': 'Colleague / Coworker',
+    'relationship.client': 'Client / Business',
+    'relationship.neighbor': 'Neighbor',
   },
 
   hi: {
@@ -547,6 +554,13 @@ export const TRANSLATIONS = {
     'call.stopVoice': 'आवाज़ रोकें',
     'call.speaking': '{lang} में बोल रहा है...',
     'call.unsupported': 'इस ब्राउज़र में वॉइस प्रीव्यू समर्थित नहीं है।',
+    'settings.relationshipLabel': 'उधारकर्ता के साथ आपका संबंध',
+    'settings.relationshipHint': 'ईमेल और व्हाट्सऐप संदेशों का शुरुआती अभिवादन तय करता है',
+    'relationship.friend': 'दोस्त (Friend)',
+    'relationship.family': 'परिवार / रिश्तेदार',
+    'relationship.colleague': 'सहकर्मी (Colleague)',
+    'relationship.client': 'ग्राहक / व्यापार',
+    'relationship.neighbor': 'पड़ोसी',
   },
 
   mr: {
@@ -819,6 +833,13 @@ export const TRANSLATIONS = {
     'call.stopVoice': 'आवाज थांबवा',
     'call.speaking': '{lang} मधून बोलत आहे...',
     'call.unsupported': 'या ब्राउझरमध्ये व्हॉइस प्रिव्ह्यू उपलब्ध नाही.',
+    'settings.relationshipLabel': 'कर्जदारासोबतचे तुमचे नाते',
+    'settings.relationshipHint': 'ईमेल आणि व्हॉट्सअ‍ॅप संदेशांची सुरुवातीची सदिच्छा ठरवते',
+    'relationship.friend': 'मित्र (Friend)',
+    'relationship.family': 'कुटुंब / नातेवाईक',
+    'relationship.colleague': 'सहकारी (Colleague)',
+    'relationship.client': 'ग्राहक / व्यवसाय',
+    'relationship.neighbor': 'शेजारी',
   },
 };
 
