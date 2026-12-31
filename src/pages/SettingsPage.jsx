@@ -2,15 +2,15 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useUser } from '@clerk/clerk-react';
 import toast from 'react-hot-toast';
-import { FiLogOut, FiSun, FiMoon, FiCheckCircle, FiAlertCircle, FiGlobe, FiRefreshCw } from 'react-icons/fi';
+import { FiLogOut, FiSun, FiMoon, FiCheckCircle, FiAlertCircle, FiGlobe, FiRefreshCw, FiMail, FiSend } from 'react-icons/fi';
 import { useLoans } from '../hooks/useLoans';
 import { useStats } from '../hooks/useStats';
 import { useSignOutHandler } from '../hooks/useSignOutHandler';
 import { usePocketPromise } from '../context/PocketPromiseContext';
 import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
-import { isEmailConfigured } from '../lib/reminderEngine';
-import { isFirebaseConfigured } from '../lib/firebaseStorage';
+import { sendReminderEmail } from '../lib/reminderEngine';
+import { validateEmail } from '../lib/loanValidation';
 import { rtdb, ref, get } from '../lib/firebase';
 
 export default function SettingsPage() {
@@ -21,13 +21,18 @@ export default function SettingsPage() {
   const stats = useStats(activeLoans, paidLoans);
   const { aiPrefs, updateAiPrefs, setActiveTab, setStatusFilter, setOverdueBucketFilter } = usePocketPromise();
   const { theme, setTheme } = useTheme();
-  const { language, setLanguage, languages, t } = useLanguage();
+  const { language, setLanguage, languages, languageLabel, t } = useLanguage();
 
   const [checkingSync, setCheckingSync] = useState(false);
-  const [showEmailGuide, setShowEmailGuide] = useState(false);
+  const [dbStatus, setDbStatus] = useState('idle');
+  const [showEmailTest, setShowEmailTest] = useState(false);
+  const [testEmail, setTestEmail] = useState(null);
+  const [testEmailError, setTestEmailError] = useState(null);
+  const [sendingTestEmail, setSendingTestEmail] = useState(false);
+  const [emailTestStatus, setEmailTestStatus] = useState('idle');
 
-  const emailReady = isEmailConfigured();
-  const storageReady = isFirebaseConfigured();
+  const userPrimaryEmail = user?.primaryEmailAddress?.emailAddress || '';
+  const effectiveTestEmail = testEmail ?? userPrimaryEmail;
 
   const handlePrefChange = (key, value) => {
     updateAiPrefs({ [key]: value });
@@ -44,12 +49,59 @@ export default function SettingsPage() {
     setCheckingSync(true);
     try {
       await get(ref(rtdb, 'loans'));
+      setDbStatus('connected');
       toast.success(t('action.connected'));
     } catch (err) {
-      console.warn('RTDB check failed:', err);
+      console.warn('Database connection check failed:', err);
+      setDbStatus('error');
       toast.error(t('action.connectionError'));
     } finally {
       setCheckingSync(false);
+    }
+  };
+
+  const handleSendTestMail = async (e) => {
+    e.preventDefault();
+    if (sendingTestEmail) return;
+
+    const trimmed = effectiveTestEmail.trim();
+    const err = validateEmail(trimmed, { required: true });
+    if (err) {
+      setTestEmailError(err);
+      toast.error(t(err.key, err.params));
+      return;
+    }
+
+    setTestEmailError(null);
+    setSendingTestEmail(true);
+    try {
+      const senderName = user?.fullName || user?.firstName || 'PocketPromise';
+      const result = await sendReminderEmail(
+        {
+          email: trimmed,
+          debtor: user?.firstName || 'Test Recipient',
+          amount: 500,
+          dueDateDisplay: 'Test Check',
+        },
+        senderName,
+        `Hello! This is a test email sent from PocketPromise Settings to confirm email delivery to ${trimmed}.`,
+        'PocketPromise — Test Mail Check'
+      );
+
+      if (result.method === 'emailjs') {
+        setEmailTestStatus('sent');
+        toast.success(t('settings.testMailSent', { email: trimmed }));
+      } else {
+        setEmailTestStatus('mailto');
+        window.open(result.mailtoUrl, '_blank');
+        toast(t('settings.testMailMailto', { email: trimmed }), { icon: '✉️' });
+      }
+    } catch (error) {
+      console.warn('Test mail check failed:', error);
+      setEmailTestStatus('error');
+      toast.error(error?.text || error?.message || t('settings.testMailFailed'));
+    } finally {
+      setSendingTestEmail(false);
     }
   };
 
@@ -301,25 +353,28 @@ export default function SettingsPage() {
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))', gap: '16px' }}>
           <div>
-            <label
-              htmlFor="pref-voice-dialect"
-              style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 500, color: 'var(--text-secondary)', marginBottom: '6px' }}
-            >
+            <div style={{ fontSize: '0.8125rem', fontWeight: 500, color: 'var(--text-secondary)', marginBottom: '6px' }}>
               {t('settings.voiceDialect')}
-            </label>
-            <select
-              id="pref-voice-dialect"
-              value={aiPrefs.voiceDialect}
-              onChange={(e) => handlePrefChange('voiceDialect', e.target.value)}
-              className="saas-input"
+            </div>
+            <div
+              className="saas-inset"
+              style={{
+                minHeight: '44px',
+                padding: '10px 14px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '8px',
+                fontSize: '0.86rem',
+                color: 'var(--text-primary)',
+                fontWeight: 500,
+              }}
             >
-              <option value="English (Indian Accent - Polite & Professional)">
-                English (Indian Accent - Polite)
-              </option>
-              <option value="Hindi (Formal Courtesy Call)">Hindi (Formal Courtesy Call)</option>
-              <option value="Marathi (Polite Reminder)">Marathi (Polite Reminder)</option>
-              <option value="English (Neutral International)">English (Neutral International)</option>
-            </select>
+              <span>{languageLabel}</span>
+              <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)', fontWeight: 400 }}>
+                {t('settings.callLanguageSync', { lang: languageLabel })}
+              </span>
+            </div>
           </div>
 
           <div>
@@ -375,49 +430,43 @@ export default function SettingsPage() {
                 {t('settings.firebaseDesc')}
               </div>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <span
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  fontSize: '0.78rem',
-                  fontWeight: 600,
-                  color: storageReady ? 'var(--success)' : 'var(--warning)',
-                }}
-              >
-                {storageReady ? <FiCheckCircle size={15} /> : <FiAlertCircle size={15} />}
-                {storageReady ? t('settings.configured') : t('settings.localFallback')}
-              </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+              {dbStatus !== 'idle' && (
+                <span
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    fontSize: '0.78rem',
+                    fontWeight: 600,
+                    color: dbStatus === 'connected' ? 'var(--success)' : 'var(--danger)',
+                  }}
+                >
+                  {dbStatus === 'connected' ? <FiCheckCircle size={15} /> : <FiAlertCircle size={15} />}
+                  {dbStatus === 'connected' ? t('settings.dbConnected') : t('settings.dbFailed')}
+                </span>
+              )}
               <button
                 type="button"
                 onClick={handleCheckFirebaseSync}
                 disabled={checkingSync}
                 className="saas-btn saas-btn-secondary"
-                style={{ minHeight: '30px', padding: '4px 10px', fontSize: '0.76rem' }}
+                style={{ minHeight: '34px', padding: '5px 12px', fontSize: '0.78rem' }}
               >
-                <FiRefreshCw size={12} className={checkingSync ? 'animate-spin' : ''} />
+                <FiRefreshCw size={13} className={checkingSync ? 'animate-spin' : ''} />
                 {checkingSync ? t('action.checking') : t('action.checkConnection')}
               </button>
             </div>
           </div>
 
           <div className="saas-inset" style={{ padding: '12px 14px' }}>
-            <button
-              type="button"
-              aria-expanded={showEmailGuide}
-              onClick={() => setShowEmailGuide((p) => !p)}
+            <div
               style={{
-                width: '100%',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 gap: '12px',
-                background: 'transparent',
-                border: 'none',
-                padding: 0,
-                cursor: 'pointer',
-                textAlign: 'left',
+                flexWrap: 'wrap',
               }}
             >
               <div>
@@ -425,37 +474,104 @@ export default function SettingsPage() {
                   {t('settings.emailjsLabel')}
                 </div>
                 <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
-                  {emailReady ? t('settings.emailjsReadyDesc') : t('settings.emailjsFallbackDesc')}
+                  {t('settings.emailCheckDesc')}
                 </div>
               </div>
-              <span
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  fontSize: '0.78rem',
-                  fontWeight: 600,
-                  color: emailReady ? 'var(--success)' : 'var(--warning)',
-                  flexShrink: 0,
-                }}
-              >
-                {emailReady ? <FiCheckCircle size={15} /> : <FiAlertCircle size={15} />}
-                {emailReady ? t('settings.active') : t('settings.mailtoFallback')}
-              </span>
-            </button>
 
-            {showEmailGuide && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                {emailTestStatus !== 'idle' && (
+                  <span
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      fontSize: '0.78rem',
+                      fontWeight: 600,
+                      color:
+                        emailTestStatus === 'sent'
+                          ? 'var(--success)'
+                          : emailTestStatus === 'error'
+                            ? 'var(--danger)'
+                            : 'var(--warning)',
+                    }}
+                  >
+                    {emailTestStatus === 'sent' ? <FiCheckCircle size={15} /> : <FiAlertCircle size={15} />}
+                    {emailTestStatus === 'sent'
+                      ? t('settings.testMailBadgeOk')
+                      : emailTestStatus === 'error'
+                        ? t('settings.testMailBadgeFail')
+                        : t('settings.testMailBadgeMailto')}
+                  </span>
+                )}
+
+                <button
+                  type="button"
+                  aria-expanded={showEmailTest}
+                  onClick={() => setShowEmailTest((p) => !p)}
+                  className="saas-btn saas-btn-secondary"
+                  style={{ minHeight: '34px', padding: '5px 12px', fontSize: '0.78rem' }}
+                >
+                  <FiMail size={13} />
+                  {t('settings.checkMailTest')}
+                </button>
+              </div>
+            </div>
+
+            {showEmailTest && (
               <div
                 style={{
-                  marginTop: '10px',
-                  paddingTop: '10px',
+                  marginTop: '12px',
+                  paddingTop: '12px',
                   borderTop: '1px solid var(--border-subtle)',
-                  fontSize: '0.78rem',
-                  color: 'var(--text-secondary)',
-                  lineHeight: 1.5,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '10px',
                 }}
               >
-                {t('settings.emailjsSetupHint')}
+                <form
+                  noValidate
+                  onSubmit={handleSendTestMail}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: '10px',
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <div style={{ flex: '1 1 220px', minWidth: 0 }}>
+                    <input
+                      type="email"
+                      aria-label={t('settings.testEmailPlaceholder')}
+                      placeholder={t('settings.testEmailPlaceholder')}
+                      value={effectiveTestEmail}
+                      aria-invalid={Boolean(testEmailError)}
+                      aria-describedby={testEmailError ? 'settings-test-email-error' : undefined}
+                      onChange={(e) => {
+                        setTestEmail(e.target.value);
+                        if (testEmailError) {
+                          setTestEmailError(validateEmail(e.target.value, { required: true }));
+                        }
+                      }}
+                      className="saas-input"
+                      style={{ minHeight: '38px' }}
+                    />
+                    {testEmailError && (
+                      <p id="settings-test-email-error" role="alert" className="field-error">
+                        {t(testEmailError.key, testEmailError.params)}
+                      </p>
+                    )}
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={sendingTestEmail}
+                    className="saas-btn saas-btn-primary"
+                    style={{ minHeight: '38px' }}
+                  >
+                    <FiSend size={14} />
+                    {sendingTestEmail ? t('settings.sendingTestMail') : t('settings.sendTestMail')}
+                  </button>
+                </form>
               </div>
             )}
           </div>

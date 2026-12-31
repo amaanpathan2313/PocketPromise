@@ -50,6 +50,8 @@ export function LanguageProvider({ children }) {
         setLanguage,
         languages: LANGUAGES,
         emailTemplateIndex: currentLangMeta.emailTemplateIndex,
+        speechLocale: currentLangMeta.speechLocale || 'en-IN',
+        languageLabel: currentLangMeta.nativeLabel,
         t,
       }}
     >
