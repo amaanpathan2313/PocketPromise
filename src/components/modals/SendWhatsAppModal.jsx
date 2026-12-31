@@ -10,35 +10,28 @@ import {
   sanitizeMobileInput,
   validatePhone,
 } from '../../lib/loanValidation';
-import templates from '../../lib/messages';
+import { getTemplateByLanguage } from '../../lib/messages';
 import NativeDialog from '../ui/NativeDialog';
 
 const MAX_WHATSAPP_MSG_LENGTH = 2000;
 
 function WhatsAppFormContent({ whatsappingLoan, onClose }) {
   const { updateLoan, setLoans } = usePocketPromise();
-  const { emailTemplateIndex, t } = useLanguage();
+  const { language, languageLabel, t } = useLanguage();
   const { user } = useUser();
 
   const lenderName = user?.fullName || user?.firstName || 'Lender';
   const debtorName = whatsappingLoan.debtor || whatsappingLoan.borrowerName || 'Friend';
   const formattedAmount = Number(whatsappingLoan.amount || 0).toLocaleString('en-IN');
 
-  const [selectedLang, setSelectedLang] = useState(emailTemplateIndex);
   const [recipientPhone, setRecipientPhone] = useState(() =>
     sanitizeMobileInput(whatsappingLoan.phone || whatsappingLoan.borrowerPhone || '')
   );
   const [message, setMessage] = useState(() =>
-    templates[emailTemplateIndex].body(debtorName, formattedAmount, lenderName)
+    getTemplateByLanguage(language).body(debtorName, formattedAmount, lenderName)
   );
   const [phoneError, setPhoneError] = useState(null);
   const [messageError, setMessageError] = useState(null);
-
-  const handleLanguageSelect = (idx) => {
-    setSelectedLang(idx);
-    setMessage(templates[idx].body(debtorName, formattedAmount, lenderName));
-    setMessageError(null);
-  };
 
   const handleOpenWhatsApp = (e) => {
     e.preventDefault();
@@ -156,34 +149,25 @@ function WhatsAppFormContent({ whatsappingLoan, onClose }) {
           )}
         </div>
 
-        <div>
-          <span style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 500, marginBottom: '6px', color: 'var(--text-secondary)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+          <span style={{ fontSize: '0.8125rem', fontWeight: 500, color: 'var(--text-secondary)' }}>
             {t('modal.messageLanguage')}
           </span>
-          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-            {templates.map((tmpl, idx) => {
-              const active = selectedLang === idx;
-              return (
-                <button
-                  key={tmpl.lang}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => handleLanguageSelect(idx)}
-                  className="saas-btn"
-                  style={{
-                    minHeight: '34px',
-                    padding: '4px 12px',
-                    fontSize: '0.8rem',
-                    backgroundColor: active ? 'var(--primary-tint)' : 'var(--bg-inset)',
-                    borderColor: active ? 'var(--primary-border)' : 'var(--border-subtle)',
-                    color: active ? 'var(--primary)' : 'var(--text-secondary)',
-                  }}
-                >
-                  {tmpl.lang}
-                </button>
-              );
-            })}
-          </div>
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              padding: '4px 12px',
+              borderRadius: '9999px',
+              fontSize: '0.78rem',
+              fontWeight: 600,
+              backgroundColor: 'var(--primary-tint)',
+              border: '1px solid var(--primary-border)',
+              color: 'var(--primary)',
+            }}
+          >
+            {languageLabel}
+          </span>
         </div>
 
         <div>
@@ -195,6 +179,7 @@ function WhatsAppFormContent({ whatsappingLoan, onClose }) {
           </label>
           <textarea
             id="whatsapp-message-body"
+            lang={language}
             rows={6}
             maxLength={MAX_WHATSAPP_MSG_LENGTH}
             aria-invalid={Boolean(messageError)}

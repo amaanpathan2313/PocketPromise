@@ -6,19 +6,14 @@ import { usePocketPromise } from '../../context/PocketPromiseContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { sendReminderEmail, isEmailConfigured } from '../../lib/reminderEngine';
 import { validateEmail } from '../../lib/loanValidation';
-import templates from '../../lib/messages';
+import { getTemplateByLanguage } from '../../lib/messages';
 import NativeDialog from '../ui/NativeDialog';
 
 export default function SendEmailModal() {
   const { emailingLoan, closeEmail, updateLoan, setLoans } = usePocketPromise();
-  const { emailTemplateIndex, t } = useLanguage();
+  const { language, languageLabel, t } = useLanguage();
   const { user } = useUser();
 
-  const [selectedLang, setSelectedLang] = useState(emailTemplateIndex);
-
-  useEffect(() => {
-    setSelectedLang(emailTemplateIndex);
-  }, [emailTemplateIndex]);
   const [recipientEmail, setRecipientEmail] = useState('');
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
@@ -35,10 +30,10 @@ export default function SendEmailModal() {
     if (!emailingLoan) return;
     setRecipientEmail(emailingLoan.email || emailingLoan.borrowerEmail || '');
     setEmailError(null);
-    const t = templates[selectedLang];
-    setSubject(t.subject(debtorName, formattedAmount, lenderName));
-    setBody(t.body(debtorName, formattedAmount, lenderName));
-  }, [emailingLoan, selectedLang, debtorName, formattedAmount, lenderName]);
+    const activeTemplate = getTemplateByLanguage(language);
+    setSubject(activeTemplate.subject(debtorName, formattedAmount, lenderName));
+    setBody(activeTemplate.body(debtorName, formattedAmount, lenderName));
+  }, [emailingLoan, language, debtorName, formattedAmount, lenderName]);
 
   const handleClose = () => {
     if (!isSending) closeEmail();
@@ -194,34 +189,25 @@ export default function SendEmailModal() {
           )}
         </div>
 
-        <div>
-          <span style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 500, marginBottom: '6px', color: 'var(--text-secondary)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+          <span style={{ fontSize: '0.8125rem', fontWeight: 500, color: 'var(--text-secondary)' }}>
             {t('modal.messageLanguage')}
           </span>
-          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-            {templates.map((t, idx) => {
-              const active = selectedLang === idx;
-              return (
-                <button
-                  key={t.lang}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setSelectedLang(idx)}
-                  className="saas-btn"
-                  style={{
-                    minHeight: '34px',
-                    padding: '4px 12px',
-                    fontSize: '0.8rem',
-                    backgroundColor: active ? 'var(--primary-tint)' : 'var(--bg-inset)',
-                    borderColor: active ? 'var(--primary-border)' : 'var(--border-subtle)',
-                    color: active ? 'var(--primary)' : 'var(--text-secondary)',
-                  }}
-                >
-                  {t.lang}
-                </button>
-              );
-            })}
-          </div>
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              padding: '4px 12px',
+              borderRadius: '9999px',
+              fontSize: '0.78rem',
+              fontWeight: 600,
+              backgroundColor: 'var(--primary-tint)',
+              border: '1px solid var(--primary-border)',
+              color: 'var(--primary)',
+            }}
+          >
+            {languageLabel}
+          </span>
         </div>
 
         <div>
@@ -233,6 +219,7 @@ export default function SendEmailModal() {
           </label>
           <input
             id="reminder-subject"
+            lang={language}
             type="text"
             required
             value={subject}
@@ -250,6 +237,7 @@ export default function SendEmailModal() {
           </label>
           <textarea
             id="reminder-body"
+            lang={language}
             rows={5}
             required
             value={body}
